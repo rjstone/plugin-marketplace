@@ -7,11 +7,11 @@
       "commit": "12e931b6c85cd3d0c9688669e03f82b0788a5918",
       "override": false
     },
-    "docshelf-plugin": {
+    "docshelf": {
       "url": "https://github.com/rjstone/docshelf-plugin.git",
-      "tag": "v0.1.0",
-      "commit": "5644c36c5382cb0b351f1b4d4414bab46f4ca512",
-      "override": true
+      "tag": "v0.2.0",
+      "commit": "70147218c75f2e878a4e6a9e0291279563bcad5e",
+      "override": false
     },
     "github-ninja": {
       "url": "https://github.com/rjstone/github-ninja-plugin.git",
@@ -19,11 +19,11 @@
       "commit": "b84001a70f7060eb9e1e99927e39e12847f3b9e5",
       "override": false
     },
-    "opencode-dev-plugin": {
+    "opencode-dev": {
       "url": "https://github.com/rjstone/opencode-dev-plugin.git",
-      "tag": "v0.1.1",
-      "commit": "94b471055938edd66dceda0ff81d00a6f6566f1d",
-      "override": true
+      "tag": "v0.2.0",
+      "commit": "a7e2003645785dde2ee7341531954b18b328d4bc",
+      "override": false
     }
   }
 }
