@@ -33,7 +33,10 @@ check "default: root, then the directory profile" "plugin validate .;plugin vali
 check "directory profile off" "plugin validate .;" "$(CLAUDE_CMD=$TMP/claude VALIDATE_DIRECTORY=false run; calls)"
 check "plugin path and tests" "plugin validate .;plugin validate claude-code/x --profile directory;plugin test claude-code/x;" "$(CLAUDE_CMD=$TMP/claude PLUGIN_PATH=claude-code/x PLUGIN_TESTS=true run; calls)"
 check "a failure does not stop the rest, and the exit code is 1" "1 plugin validate .;plugin validate . --profile directory;" "$(CLAUDE_CMD=$TMP/claude STUB_FAIL='validate \.$' run; echo -n "$? "; calls)"
-check "the default command is the pinned CLI" "-y @anthropic-ai/claude-code@2.1.332 plugin validate .;" "$(PATH="$TMP/npxbin:$PATH" VALIDATE_DIRECTORY=false run; calls)"
+# The pin is the exact version in actions/validate/package.json (Dependabot updates it there).
+pin="$(sed -n 's/.*"@anthropic-ai\/claude-code": *"\([^"]*\)".*/\1/p' actions/validate/package.json)"
+check "the pin is an exact version" 1 "$(grep -cE '^[0-9]+\.[0-9]+\.[0-9]+$' <<<"$pin")"
+check "the default command is the pinned CLI" "-y @anthropic-ai/claude-code@$pin plugin validate .;" "$(PATH="$TMP/npxbin:$PATH" VALIDATE_DIRECTORY=false run; calls)"
 
 check "guard: v tag matches"       "0" "$(guard v1.2.3 "$M")"
 check "guard: bare tag matches"    "0" "$(guard 1.2.3 "$M")"

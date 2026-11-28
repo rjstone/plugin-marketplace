@@ -7,7 +7,19 @@ set -euo pipefail
 plugin_path="${PLUGIN_PATH:-.}"
 validate_directory="${VALIDATE_DIRECTORY:-true}"
 plugin_tests="${PLUGIN_TESTS:-false}"
-claude_cmd="${CLAUDE_CMD:-npx -y @anthropic-ai/claude-code@2.1.332}"
+
+# The pinned CLI version is the exact version in package.json beside this script, where
+# Dependabot can update it. Nothing is installed from that file: npx fetches the version.
+claude_cmd="${CLAUDE_CMD:-}"
+if [ -z "$claude_cmd" ]; then
+  manifest="$(dirname "${BASH_SOURCE[0]}")/package.json"
+  version="$(sed -n 's/.*"@anthropic-ai\/claude-code": *"\([^"]*\)".*/\1/p' "$manifest")"
+  if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "::error::no exact @anthropic-ai/claude-code version in $manifest"
+    exit 1
+  fi
+  claude_cmd="npx -y @anthropic-ai/claude-code@$version"
+fi
 
 # CLAUDE_CMD may be several words (a command and its arguments): split it into an array on purpose.
 read -r -a claude <<< "$claude_cmd"

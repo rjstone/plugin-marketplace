@@ -15,7 +15,7 @@ the `scripts/ci.sh` contract.
 |---|---|
 | `.github/workflows/check.yml`, `release.yml`, `notify-marketplace.yml` | the reusable workflows (`workflow_call`) |
 | `.github/workflows/self-test.yml` | this repo's own CI |
-| `actions/validate/` | composite action and `validate.sh`: pinned `claude plugin validate` |
+| `actions/validate/` | composite action and `validate.sh`: `claude plugin validate` at the version pinned in its `package.json` |
 | `scripts/` | `count-tests.sh`, `badge-spec.sh`, `badges.sh`, `version-guard.sh`, `run-template-drift.sh`; `badges/` holds the npm project that locks badge-maker |
 | `tests/` | `test-*.sh` (source `tests/lib.sh`), `run.sh`, fixture logs and a fixture plugin |
 
@@ -27,12 +27,17 @@ the `scripts/ci.sh` contract.
   sets `persist-credentials: false`.
 - Third-party actions are pinned to a commit SHA with the version in a trailing comment. Look the
   SHA up, never write it from memory.
-- Pins live here and nowhere else: `@anthropic-ai/claude-code` in `actions/validate/validate.sh`,
+- Pins live here and nowhere else: `@anthropic-ai/claude-code` (an exact version) in
+  `actions/validate/package.json`, which `validate.sh` reads and runs with npx,
   `badge-maker` (an exact version) in `scripts/badges/package.json`, with every dependency locked
   in `scripts/badges/package-lock.json`, the Node version in `check.yml`, actionlint in
   `self-test.yml`. To change badge-maker, edit `package.json` and regenerate the lockfile with
   `npm install --package-lock-only --ignore-scripts` in `scripts/badges`; never edit the lockfile
   by hand.
+- Dependabot (`.github/dependabot.yml`) opens pull requests for the action pins (one grouped PR),
+  badge-maker and the Claude Code CLI version. Read the `self-test` run on such a PR before
+  merging: a merge reaches every plugin repo at once. actionlint (a tarball and its sha256) and
+  the Node version are updated by hand.
 - npm packages never run in a job that holds a write token: `check.yml` renders badges in
   `render-badges` (read-only) and pushes them from `push-badges`, which runs only git (no
   checkout, no plugin-ci scripts, no npm, npx or node).
