@@ -1,0 +1,7 @@
+{
+  "name": "fixture-plugin",
+  "version": "1.0.0",
+  "description": "A minimal plugin used to test the shared validation action.",
+  "author": { "name": "plugin-ci" },
+  "license": "MIT"
+}

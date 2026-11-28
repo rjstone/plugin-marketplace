@@ -1,0 +1,26 @@
+name: Validate a Claude Code plugin
+description: Run the pinned Claude Code plugin validation (and optionally the directory profile and plugin tests).
+inputs:
+  plugin-path:
+    description: Path of the plugin folder, relative to the working directory.
+    default: .
+  directory-profile:
+    description: Also validate with the plugin-directory profile ('true' or 'false').
+    default: 'true'
+  plugin-tests:
+    description: Also run the plugin's unit tests ('true' or 'false').
+    default: 'false'
+  working-directory:
+    description: Folder to run in (the repository root, normally).
+    default: .
+runs:
+  using: composite
+  steps:
+    - name: Validate
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        PLUGIN_PATH: ${{ inputs.plugin-path }}
+        VALIDATE_DIRECTORY: ${{ inputs.directory-profile }}
+        PLUGIN_TESTS: ${{ inputs.plugin-tests }}
+      run: bash "$GITHUB_ACTION_PATH/validate.sh"

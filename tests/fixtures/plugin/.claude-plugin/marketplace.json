@@ -1,0 +1,11 @@
+{
+  "name": "fixture-plugin",
+  "owner": { "name": "plugin-ci" },
+  "plugins": [
+    {
+      "name": "fixture-plugin",
+      "source": "./",
+      "description": "A minimal plugin used to test the shared validation action."
+    }
+  ]
+}
