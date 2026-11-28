@@ -55,9 +55,10 @@ generator (see "Generator" below).
 | `.cursor-plugin/marketplace.json` | generated: Cursor (only plugins in this repo). **Off**: not generated while Cursor is deferred |
 | `opencode/opencode.jsonc` | generated: opencode config snippet, not a catalog (see below) |
 | `pi/packages.json` | generated: Pi `packages` snippet, not a catalog (see below) |
-| `.github/workflows/check.yml` | CI: tests, freshness and consistency check, type check, `claude plugin validate` |
+| `scripts/ci.sh` | this repo's own checks (`npm test`, `build.ts --check`, `npm run typecheck`); CI and local runs use it |
+| `.github/workflows/check.yml` | CI: a thin caller of the reusable `check` workflow in `rjstone/plugin-ci` (runs `scripts/ci.sh`, then `claude plugin validate`; no directory profile, no badges) |
 | `.github/workflows/update.yml` | the update job: runs on plugin releases, daily, on config changes, or by hand |
-| `docs/plugin-repo-release-workflow.yml` | a workflow plugin repos copy, which starts `update.yml` when they tag a release |
+| `docs/plugin-repo-release-workflow.yml` | a caller of `plugin-ci`'s `notify-marketplace` workflow that plugin repos copy; it starts `update.yml` when they tag a release |
 
 The marketplace `name` is **`rjstone`**, so installs read `<plugin>@rjstone`. Change it in
 `marketplace.config.ts`.
@@ -379,6 +380,8 @@ separate programs.
 | `npm test` | unit and end-to-end tests (`node --test`) |
 | `npm run typecheck` | `tsc` in strict mode (installs `typescript` and `@types/node` into the gitignored `node_modules`) |
 
+Before committing, run `bash scripts/ci.sh` and `claude plugin validate .`.
+
 How a config `source` maps into each catalog. "Lock" means that plugin's entry in
 `plugins.lock.json`:
 
@@ -471,8 +474,9 @@ Without this, new releases are picked up by the daily run.
      `Iv...`; `actions/create-github-app-token` v3 deprecates the numeric App ID)
    - the secret `MARKETPLACE_APP_PRIVATE_KEY` (a private key `.pem` generated for the App)
 3. Copy `docs/plugin-repo-release-workflow.yml` into the plugin repo as
-   `.github/workflows/notify-marketplace.yml`, and set its `MARKETPLACE_OWNER` /
-   `MARKETPLACE_REPO`. It can also be run by hand (Actions > notify-marketplace > Run workflow) for a
+   `.github/workflows/notify-marketplace.yml`. It targets this marketplace by default; only a
+   plugin listed in another marketplace sets the `marketplace-owner` and `marketplace-repo`
+   inputs. It can also be run by hand (Actions > notify-marketplace > Run workflow) for a
    tag pushed before it was added.
 
 ## Adding a plugin
