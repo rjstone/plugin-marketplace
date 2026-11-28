@@ -60,7 +60,9 @@ jobs:
           STATUS: ${{ steps.update.outputs.status }}
         run: node scripts/build.ts --check || test "$STATUS" = "1"
       - name: Validate the Claude Code catalog
-        run: npx -y @anthropic-ai/claude-code@2.1.332 plugin validate .
+        uses: rjstone/plugin-ci/actions/validate@main
+        with:
+          validate-directory: 'false'
       - name: Commit and push (retries if main moved during the run)
         run: |
           git config user.name 'github-actions[bot]'
