@@ -16,7 +16,7 @@ the `scripts/ci.sh` contract.
 | `.github/workflows/check.yml`, `release.yml`, `notify-marketplace.yml` | the reusable workflows (`workflow_call`) |
 | `.github/workflows/self-test.yml` | this repo's own CI |
 | `actions/validate/` | composite action and `validate.sh`: pinned `claude plugin validate` |
-| `scripts/` | `count-tests.sh`, `badge-spec.sh`, `badges.sh`, `version-guard.sh` |
+| `scripts/` | `count-tests.sh`, `badge-spec.sh`, `badges.sh`, `version-guard.sh`; `badges/` holds the npm project that locks badge-maker |
 | `tests/` | `test-*.sh` (source `tests/lib.sh`), `run.sh`, fixture logs and a fixture plugin |
 
 ## Rules
@@ -28,8 +28,11 @@ the `scripts/ci.sh` contract.
 - Third-party actions are pinned to a commit SHA with the version in a trailing comment. Look the
   SHA up, never write it from memory.
 - Pins live here and nowhere else: `@anthropic-ai/claude-code` in `actions/validate/validate.sh`,
-  `badge-maker` in `scripts/badges.sh`, the Node version in `check.yml`, actionlint in
-  `self-test.yml`.
+  `badge-maker` (an exact version) in `scripts/badges/package.json`, with every dependency locked
+  in `scripts/badges/package-lock.json`, the Node version in `check.yml`, actionlint in
+  `self-test.yml`. To change badge-maker, edit `package.json` and regenerate the lockfile with
+  `npm install --package-lock-only --ignore-scripts` in `scripts/badges`; never edit the lockfile
+  by hand.
 - The "Fetch plugin-ci scripts" step is copied into `check.yml` (twice) and `release.yml`
   (once) and must stay byte-identical; `tests/test-workflows.sh` checks it. Change all copies
   together.

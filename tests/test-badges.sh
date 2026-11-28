@@ -26,12 +26,39 @@ check "version with a pipe leaves the badge out" "check|check|passing|brightgree
 printf '{"version":"1.2.3","license":"MIT\\nevil|x|y|red"}' > "$TMP/pl.json"
 check "license with a newline leaves the badge out" "check|check|passing|brightgreen;version|version|v1.2.3|blue;" "$(spec RESULT=success PASSED=0 FAILED=0 PLUGIN_JSON="$TMP/pl.json")"
 
-# badges.sh, with a fake npx that prints an SVG.
-mkdir -p "$TMP/bin"
-printf '#!/usr/bin/env bash\necho "<svg/>"\n' > "$TMP/bin/npx"
-chmod +x "$TMP/bin/npx"
+# badges.sh, with a stub badge command (BADGE_COMMAND) that prints an SVG, so no network is used.
+printf '#!/usr/bin/env bash\necho "<svg/>"\n' > "$TMP/badge"
+chmod +x "$TMP/badge"
 printf 'check|check|passing|brightgreen\ntests|tests|3 passed|brightgreen\n' > "$TMP/spec.txt"
 
-check "renders one file per line" "check.svg tests.svg " "$(PATH="$TMP/bin:$PATH" bash scripts/badges.sh "$TMP/spec.txt" "$TMP/out" >/dev/null; (cd "$TMP/out" && printf '%s ' *))"
-check "rejects a bad badge name" "1" "$(printf 'Bad Name|x|y|blue\n' > "$TMP/bad.txt"; PATH="$TMP/bin:$PATH" bash scripts/badges.sh "$TMP/bad.txt" "$TMP/out2" >/dev/null 2>&1 || echo $?)"
+check "renders one file per line" "check.svg tests.svg " "$(BADGE_COMMAND="$TMP/badge" bash scripts/badges.sh "$TMP/spec.txt" "$TMP/out" >/dev/null; (cd "$TMP/out" && printf '%s ' *))"
+check "rejects a bad badge name" "1" "$(printf 'Bad Name|x|y|blue\n' > "$TMP/bad.txt"; BADGE_COMMAND="$TMP/badge" bash scripts/badges.sh "$TMP/bad.txt" "$TMP/out2" >/dev/null 2>&1 || echo $?)"
+
+# badges.sh with no BADGE_COMMAND installs from the lockfile next to it, and refuses to run
+# without one. A copy of the script with a package.json but no package-lock.json; a fake npm on
+# PATH records any call, so the test needs no network.
+mkdir -p "$TMP/nolock/badges" "$TMP/nolock-bin"
+cp scripts/badges.sh "$TMP/nolock/badges.sh"
+cp scripts/badges/package.json "$TMP/nolock/badges/package.json"
+printf '#!/usr/bin/env bash\necho called >> "%s"\n' "$TMP/npm-calls" > "$TMP/nolock-bin/npm"
+chmod +x "$TMP/nolock-bin/npm"
+nolock_err=$(env -u BADGE_COMMAND PATH="$TMP/nolock-bin:$PATH" bash "$TMP/nolock/badges.sh" "$TMP/spec.txt" "$TMP/out3" 2>&1 >/dev/null; echo "exit=$?")
+check "no lockfile: exits 1" "exit=1" "${nolock_err##*$'\n'}"
+check "no lockfile: says why" "1" "$(grep -c 'package-lock.json' <<< "$nolock_err")"
+check "no lockfile: npm is not run" "no" "$([ -e "$TMP/npm-calls" ] && echo yes || echo no)"
+check "no lockfile: nothing rendered" "no" "$([ -n "$(ls -A "$TMP/out3" 2>/dev/null)" ] && echo yes || echo no)"
+
+# The default path runs npm ci --ignore-scripts in the project folder, then the installed badge.
+mkdir -p "$TMP/lock/badges"
+cp scripts/badges.sh "$TMP/lock/badges.sh"
+cp scripts/badges/package.json scripts/badges/package-lock.json "$TMP/lock/badges/"
+cat > "$TMP/nolock-bin/npm" <<EOS
+#!/usr/bin/env bash
+echo "\$PWD \$*" > "$TMP/npm-args"
+mkdir -p node_modules/.bin
+cp "$TMP/badge" node_modules/.bin/badge
+EOS
+env -u BADGE_COMMAND PATH="$TMP/nolock-bin:$PATH" bash "$TMP/lock/badges.sh" "$TMP/spec.txt" "$TMP/out4" >/dev/null 2>&1 || true
+check "lockfile: npm ci --ignore-scripts in the project folder" "$TMP/lock/badges ci --ignore-scripts --no-audit --no-fund" "$(cat "$TMP/npm-args" 2>/dev/null)"
+check "lockfile: renders with the installed badge" "check.svg tests.svg " "$( (cd "$TMP/out4" 2>/dev/null && printf '%s ' *) )"
 finish

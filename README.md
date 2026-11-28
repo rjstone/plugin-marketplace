@@ -12,7 +12,9 @@ workflows into every plugin repo, each repo keeps three small caller files that 
 There are no releases here: callers use `@main`, so `main` must always work. The action pins
 (`actions/checkout`, `actions/setup-node`, `actions/create-github-app-token`,
 `orhun/git-cliff-action`, `softprops/action-gh-release`), the Claude Code CLI version, `badge-maker`
-and the Node version live in this repo and nowhere else. The scripts have no plugin-specific logic.
+(an exact version in `scripts/badges/package.json`, with every dependency locked by integrity hash
+in `scripts/badges/package-lock.json`) and the Node version live in this repo and nowhere else.
+The scripts have no plugin-specific logic.
 
 ## Callers
 
