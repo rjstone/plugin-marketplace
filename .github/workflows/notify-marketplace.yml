@@ -1,0 +1,86 @@
+# Reusable notify step for a plugin repo: starts the marketplace's update workflow
+# (rjstone/plugin-marketplace by default) so a new release is listed within minutes instead of
+# at the marketplace's next daily run. The tag is the pushed tag, else the "tag" input, else the
+# repo's latest release tag; only a plain release tag (vX.Y.Z or X.Y.Z) is sent. It checks out
+# nothing and runs no repo code.
+#
+# Called with workflow_call (uses: rjstone/plugin-ci/.github/workflows/notify-marketplace.yml@main)
+# from a workflow triggered by a tag push or workflow_dispatch. The caller grants
+# "contents: read" and passes the GitHub App's Client ID ("client-id") and its private key
+# (secret "private-key"). The App needs only "Actions: Read and write" and is installed on the
+# marketplace repo.
+# Actions are pinned to commit SHAs (the version is in the comment).
+name: notify-marketplace
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag to report (empty = the pushed tag, else the latest vX.Y.Z tag)
+        required: false
+        type: string
+      client-id:
+        description: Client ID of the GitHub App installed on the marketplace repo
+        required: true
+        type: string
+      marketplace-owner:
+        description: Owner of the marketplace repo
+        type: string
+        default: rjstone
+      marketplace-repo:
+        description: Name of the marketplace repo
+        type: string
+        default: plugin-marketplace
+    secrets:
+      private-key:
+        description: A private key (.pem) generated for the GitHub App
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Find the tag
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$EVENT" = push ]; then
+            tag="$REF_NAME"
+          elif [ -n "$INPUT_TAG" ]; then
+            tag="$INPUT_TAG"
+          else
+            tag=$(gh api "repos/$REPO/tags" --paginate --jq '.[].name' \
+              | grep -E '^v?[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          fi
+          # Only a plain release tag goes on (no shell or output injection through a tag name).
+          if ! printf '%s' "$tag" | grep -Eqx 'v?[0-9]+\.[0-9]+\.[0-9]+'; then
+            echo "not a release tag: '$tag'"; exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "reporting $tag"
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: token
+        with:
+          client-id: ${{ inputs.client-id }}
+          private-key: ${{ secrets.private-key }}
+          owner: ${{ inputs.marketplace-owner }}
+          repositories: ${{ inputs.marketplace-repo }}
+      - name: Start the marketplace update workflow
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          MARKETPLACE_OWNER: ${{ inputs.marketplace-owner }}
+          MARKETPLACE_REPO: ${{ inputs.marketplace-repo }}
+        run: |
+          gh api -X POST "repos/$MARKETPLACE_OWNER/$MARKETPLACE_REPO/actions/workflows/update.yml/dispatches" \
+            -f ref=main \
+            -f "inputs[repo]=$REPO" \
+            -f "inputs[tag]=$TAG"

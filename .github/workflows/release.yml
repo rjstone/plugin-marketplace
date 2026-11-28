@@ -1,0 +1,64 @@
+# Reusable release for a plugin repo: on a release tag (vX.Y.Z), check that the tag matches
+# "version" in <plugin-path>/.claude-plugin/plugin.json, build that release's notes with
+# git-cliff and publish a GitHub Release. A tag that differs from the manifest fails the job.
+#
+# Called with workflow_call (uses: rjstone/plugin-ci/.github/workflows/release.yml@main) from a
+# workflow triggered by the tag push. The caller's job must grant "contents: write".
+#
+# The version guard is fetched from rjstone/plugin-ci at the "ci-ref" input into $RUNNER_TEMP.
+# Actions are pinned to commit SHAs (the version is in the comment).
+name: release
+on:
+  workflow_call:
+    inputs:
+      plugin-path:
+        description: Folder that holds .claude-plugin/plugin.json.
+        type: string
+        default: .
+      cliff-config:
+        description: git-cliff configuration file.
+        type: string
+        default: cliff.toml
+      ci-ref:
+        description: The plugin-ci ref (branch, tag or commit) the scripts are fetched at.
+        type: string
+        default: main
+
+permissions: {}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch plugin-ci scripts
+        env:
+          CI_REF: ${{ inputs.ci-ref }}
+        run: |
+          case "$CI_REF" in
+            ''|-*|*..*|*[!A-Za-z0-9._/-]*) echo "::error::bad ci-ref"; exit 1 ;;
+          esac
+          git init -q "$RUNNER_TEMP/plugin-ci"
+          git -C "$RUNNER_TEMP/plugin-ci" fetch -q --depth 1 https://github.com/rjstone/plugin-ci "$CI_REF"
+          git -C "$RUNNER_TEMP/plugin-ci" checkout -q FETCH_HEAD
+      - name: Tag matches the manifest version
+        env:
+          TAG: ${{ github.ref_name }}
+          PLUGIN_PATH: ${{ inputs.plugin-path }}
+        run: bash "$RUNNER_TEMP/plugin-ci/scripts/version-guard.sh" "$TAG" "$PLUGIN_PATH/.claude-plugin/plugin.json"
+      - name: Release notes
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
+        with:
+          config: ${{ inputs.cliff-config }}
+          args: --latest --strip header
+        env:
+          OUTPUT: RELEASE_NOTES.md
+      - name: Publish the release
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        with:
+          body_path: RELEASE_NOTES.md
