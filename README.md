@@ -91,6 +91,7 @@ jobs:
 | `plugin-tests` | boolean | `false` | Also run `claude plugin test` on the plugin folder. |
 | `fetch-depth` | number | `1` | Checkout depth (`0` = full history). |
 | `badges` | boolean | `true` | Render and push badges on pushes to the default branch. |
+| `template-repo` | string | empty | `owner/repo` of the template the repo was made from; empty = no drift report (see "Template drift"). |
 | `repository` | string | empty | Repository to check out (empty = the caller's). Only this repo's self-test sets it. |
 | `ref` | string | empty | Ref to check out (empty = the caller's). Only this repo's self-test sets it. |
 | `ci-ref` | string | `main` | The plugin-ci ref (branch, tag or commit) the scripts are fetched at. |
@@ -109,6 +110,21 @@ result:
   commit of the orphan branch `badges`.
 
 So third-party npm code never runs in the job that holds the write token.
+
+#### Template drift
+
+With `template-repo` set, the `check` job runs `scripts/run-template-drift.sh` after validation.
+It fetches the `maintenance` branch of that repository and runs its `scripts/template-drift.sh`
+from the repo root; that script compares the repo's shared files with the template's default
+branch and prints one warning per differing file. The template owns the script and the list of
+shared files, so plugin repos carry no copy of either.
+
+- In a plugin repo the step never fails the run: a branch that can't be fetched, a missing
+  script and a script that exits non-zero are all warnings.
+- In the template itself (the calling repository is `template-repo`) the script's exit code is
+  passed on, so the template's own check fails when its list names a path it no longer has.
+- The step runs code from the template's `maintenance` branch with the `check` job's read-only
+  token. Only name a template you control.
 
 ### release.yml
 

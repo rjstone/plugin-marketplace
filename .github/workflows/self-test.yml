@@ -74,5 +74,6 @@ jobs:
     uses: ./.github/workflows/check.yml
     with:
       repository: rjstone/harness-plugin-template
+      template-repo: rjstone/harness-plugin-template
       badges: false
       ci-ref: ${{ github.event.pull_request.head.sha || github.sha }}

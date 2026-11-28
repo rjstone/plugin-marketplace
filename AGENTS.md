@@ -16,7 +16,7 @@ the `scripts/ci.sh` contract.
 | `.github/workflows/check.yml`, `release.yml`, `notify-marketplace.yml` | the reusable workflows (`workflow_call`) |
 | `.github/workflows/self-test.yml` | this repo's own CI |
 | `actions/validate/` | composite action and `validate.sh`: pinned `claude plugin validate` |
-| `scripts/` | `count-tests.sh`, `badge-spec.sh`, `badges.sh`, `version-guard.sh`; `badges/` holds the npm project that locks badge-maker |
+| `scripts/` | `count-tests.sh`, `badge-spec.sh`, `badges.sh`, `version-guard.sh`, `run-template-drift.sh`; `badges/` holds the npm project that locks badge-maker |
 | `tests/` | `test-*.sh` (source `tests/lib.sh`), `run.sh`, fixture logs and a fixture plugin |
 
 ## Rules

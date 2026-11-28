@@ -37,6 +37,10 @@ on:
         description: Render and push badges on pushes to the default branch.
         type: boolean
         default: true
+      template-repo:
+        description: owner/repo of the template this repo was made from (empty = no drift report). Its "maintenance" branch holds scripts/template-drift.sh.
+        type: string
+        default: ''
       repository:
         description: Repository to check out (empty = the caller's). Only plugin-ci's self-test sets it.
         type: string
@@ -102,10 +106,14 @@ jobs:
         run: |
           set -o pipefail
           bash "$RUNNER_TEMP/plugin-ci/actions/validate/validate.sh" 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
+      # Runs the template's own drift script, fetched from its "maintenance" branch. In a plugin
+      # repo this only warns; in the template itself it fails when the list of shared files
+      # names a path the template no longer has.
       - name: Template drift
-        if: ${{ !cancelled() && hashFiles('scripts/template-drift.sh') != '' }}
-        continue-on-error: true
-        run: bash scripts/template-drift.sh
+        if: ${{ !cancelled() && inputs.template-repo != '' }}
+        env:
+          TEMPLATE_REPO: ${{ inputs.template-repo }}
+        run: bash "$RUNNER_TEMP/plugin-ci/scripts/run-template-drift.sh"
       - name: Count tests
         id: counts
         if: always()
