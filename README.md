@@ -1,0 +1,172 @@
+# plugin-ci
+
+Shared GitHub Actions CI for the plugin repos of one maintainer. Instead of copying the same
+workflows into every plugin repo, each repo keeps three small caller files that point here:
+
+- `check.yml`: the repo's own checks, Claude Code plugin validation at a pinned CLI version,
+  test counts and README badges.
+- `release.yml`: a GitHub Release from git-cliff notes, after a check that the tag matches the
+  plugin manifest's version.
+- `notify-marketplace.yml`: starts the marketplace repo's update workflow after a release.
+
+There are no releases here: callers use `@main`, so `main` must always work. The action pins
+(`actions/checkout`, `actions/setup-node`, `actions/create-github-app-token`,
+`orhun/git-cliff-action`, `softprops/action-gh-release`), the Claude Code CLI version, `badge-maker`
+and the Node version live in this repo and nowhere else. The scripts have no plugin-specific logic.
+
+## Callers
+
+Copy these into a plugin repo as `.github/workflows/<name>.yml`.
+
+`check.yml`:
+
+```yaml
+name: check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    permissions:
+      contents: write   # for the nested badges job; the nested check job lowers it to read
+    uses: rjstone/plugin-ci/.github/workflows/check.yml@main
+```
+
+Every caller of `check.yml` must grant `contents: write` to the call. GitHub rejects a call
+whose nested jobs ask for more than the caller grants, even when the job that asks (`badges`)
+is skipped on that run. The nested `check` job lowers its own token to `contents: read`, and
+only `badges` uses the write grant.
+
+`release.yml`:
+
+```yaml
+name: release
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+permissions: {}
+jobs:
+  release:
+    permissions:
+      contents: write
+    uses: rjstone/plugin-ci/.github/workflows/release.yml@main
+```
+
+`notify-marketplace.yml`:
+
+```yaml
+name: notify-marketplace
+on:
+  push:
+    tags: ['v*.*.*', '[0-9]*.[0-9]*.[0-9]*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to report (empty = the latest vX.Y.Z tag)
+        required: false
+        type: string
+permissions:
+  contents: read
+jobs:
+  notify:
+    uses: rjstone/plugin-ci/.github/workflows/notify-marketplace.yml@main
+    with:
+      tag: ${{ inputs.tag }}
+      client-id: ${{ vars.MARKETPLACE_APP_CLIENT_ID }}
+    secrets:
+      private-key: ${{ secrets.MARKETPLACE_APP_PRIVATE_KEY }}
+```
+
+## Inputs
+
+### check.yml
+
+| Input | Type | Default | Meaning |
+|---|---|---|---|
+| `plugin-path` | string | `.` | Folder that holds `.claude-plugin/plugin.json`. |
+| `validate-directory` | boolean | `true` | Also validate with the plugin-directory profile. |
+| `plugin-tests` | boolean | `false` | Also run `claude plugin test` on the plugin folder. |
+| `fetch-depth` | number | `1` | Checkout depth (`0` = full history). |
+| `badges` | boolean | `true` | Render and push badges on pushes to the default branch. |
+| `repository` | string | empty | Repository to check out (empty = the caller's). Only this repo's self-test sets it. |
+| `ref` | string | empty | Ref to check out (empty = the caller's). Only this repo's self-test sets it. |
+| `ci-ref` | string | `main` | The plugin-ci ref (branch, tag or commit) the scripts are fetched at. |
+
+Outputs of the `check` job feed the `badges` job: tests passed, tests failed and the extra badge
+lines. The badges are force-pushed as the single commit of the orphan branch `badges`.
+
+### release.yml
+
+| Input | Type | Default | Meaning |
+|---|---|---|---|
+| `plugin-path` | string | `.` | Folder that holds `.claude-plugin/plugin.json`. |
+| `cliff-config` | string | `cliff.toml` | git-cliff configuration file. |
+| `ci-ref` | string | `main` | The plugin-ci ref the version guard is fetched at. |
+
+The caller's job must grant `contents: write`. A tag (without its `v`) that differs from
+`version` in the manifest fails the job.
+
+### notify-marketplace.yml
+
+| Input | Type | Default | Meaning |
+|---|---|---|---|
+| `tag` | string | empty | Release tag to report (empty = the pushed tag, else the latest `vX.Y.Z` tag). |
+| `client-id` | string (required) | none | Client ID of the GitHub App installed on the marketplace repo. |
+| `marketplace-owner` | string | `rjstone` | Owner of the marketplace repo. |
+| `marketplace-repo` | string | `plugin-marketplace` | Name of the marketplace repo. |
+
+Secret `private-key` (required): a private key (`.pem`) generated for the App. The App needs only
+"Actions: Read and write". The workflow checks out nothing and runs no repo code.
+
+## The `scripts/ci.sh` contract
+
+`check.yml` runs `bash scripts/ci.sh` from the repo root if the file exists. The script:
+
+- holds every check that is the repo's own: tests, generated-file freshness, type check, icon
+  copies, skill version bumps, pins;
+- does not run `claude plugin validate`: the shared workflow does, at its pinned version;
+- needs no secrets and gets none (a read-only token);
+- works with `CI_BASE_SHA` and `CI_BADGES` unset, so it also runs by hand.
+
+Environment it gets:
+
+- `CI_BASE_SHA`: the pull request base commit, else the commit before the push.
+- `CI_BADGES`: a file the script may append extra badge lines to, one `name|label|message|color`
+  per line.
+
+Test counts come from the combined log of `scripts/ci.sh` and the validation step. Three summary
+forms are recognised, every summary in the log is added up, and skipped tests count as neither
+passed nor failed:
+
+- node:test (TAP, as printed when output is piped): `# pass N` and `# fail N`.
+- unittest: `Ran N tests`, then `OK` or `FAILED (failures=F, errors=E, skipped=S)`.
+- `claude plugin test`: `N pass` and `N fail`.
+
+## Trying a branch
+
+The called workflow cannot learn which ref it was called at, so it fetches this repo's scripts at
+the `ci-ref` input. To try a branch of plugin-ci from a plugin repo, set both:
+
+```yaml
+    uses: rjstone/plugin-ci/.github/workflows/check.yml@my-branch
+    with:
+      ci-ref: my-branch
+```
+
+This repo's own `self-test.yml` does the same with the commit under test.
+
+## Running the tests locally
+
+```sh
+bash tests/run.sh
+shellcheck scripts/*.sh actions/validate/*.sh tests/*.sh
+actionlint
+```
+
+The tests are bash, need no network and use fixture logs and a fixture plugin under
+`tests/fixtures/`.
+
+## The validate action
+
+`actions/validate` is a composite action for workflows that are not the shared ones and need the
+same pinned `claude plugin validate`: `uses: rjstone/plugin-ci/actions/validate@main`.

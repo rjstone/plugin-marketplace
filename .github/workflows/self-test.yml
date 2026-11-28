@@ -1,0 +1,62 @@
+# This repo's own CI: lints the workflows and scripts, runs the script tests, runs the validate
+# action on a fixture plugin, and calls the reusable check.yml of the commit under test against
+# a real plugin repo.
+# Actions are pinned to commit SHAs (the version is in the comment).
+name: self-test
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install actionlint
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          tarball="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$tarball" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$tarball"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/actionlint"
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP/actionlint" actionlint
+      - name: actionlint
+        run: '"$RUNNER_TEMP/actionlint/actionlint"'
+      - name: shellcheck
+        run: shellcheck scripts/*.sh actions/validate/*.sh tests/*.sh
+
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Script tests
+        run: bash tests/run.sh
+
+  validate-action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - uses: ./actions/validate
+        with:
+          working-directory: tests/fixtures/plugin
+
+  integration:
+    permissions:
+      contents: write # check.yml's nested badges job asks for it, even when it is skipped
+    uses: ./.github/workflows/check.yml
+    with:
+      repository: rjstone/harness-plugin-template
+      badges: false
+      ci-ref: ${{ github.event.pull_request.head.sha || github.sha }}
