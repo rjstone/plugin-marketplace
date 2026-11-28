@@ -70,7 +70,7 @@ jobs:
 
   integration:
     permissions:
-      contents: write # check.yml's nested badges job asks for it, even when it is skipped
+      contents: write # check.yml's nested push-badges job asks for it, even when it is skipped
     uses: ./.github/workflows/check.yml
     with:
       repository: rjstone/harness-plugin-template

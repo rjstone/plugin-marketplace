@@ -6,8 +6,8 @@
 # SPEC has one badge per line: name|label|message|color (color: a badge-maker name such as
 # brightgreen, red, blue, lightgrey, or #rgb / #rrggbb). Each becomes OUTDIR/<name>.svg.
 # Empty lines and lines starting with # are skipped. Lives in plugin-ci and is run by check.yml's
-# "badges" job, which builds SPEC with badge-spec.sh and pushes OUTDIR to the orphan branch
-# "badges".
+# "render-badges" job, which builds SPEC with badge-spec.sh; the "push-badges" job then pushes
+# OUTDIR to the orphan branch "badges".
 #
 # badge-maker and every package it depends on are locked, with integrity hashes, in
 # badges/package-lock.json next to this script (the pin is in badges/package.json). The script

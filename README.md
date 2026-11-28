@@ -10,11 +10,12 @@ workflows into every plugin repo, each repo keeps three small caller files that 
 - `notify-marketplace.yml`: starts the marketplace repo's update workflow after a release.
 
 There are no releases here: callers use `@main`, so `main` must always work. The action pins
-(`actions/checkout`, `actions/setup-node`, `actions/create-github-app-token`,
-`orhun/git-cliff-action`, `softprops/action-gh-release`), the Claude Code CLI version, `badge-maker`
-(an exact version in `scripts/badges/package.json`, with every dependency locked by integrity hash
-in `scripts/badges/package-lock.json`) and the Node version live in this repo and nowhere else.
-The scripts have no plugin-specific logic.
+(`actions/checkout`, `actions/setup-node`, `actions/upload-artifact`,
+`actions/download-artifact`, `actions/create-github-app-token`, `orhun/git-cliff-action`,
+`softprops/action-gh-release`), the Claude Code CLI version, `badge-maker` (an exact version in
+`scripts/badges/package.json`, with every dependency locked by integrity hash in
+`scripts/badges/package-lock.json`) and the Node version live in this repo and nowhere else. The
+scripts have no plugin-specific logic.
 
 ## Callers
 
@@ -35,9 +36,9 @@ jobs:
 ```
 
 Every caller of `check.yml` must grant `contents: write` to the call. GitHub rejects a call
-whose nested jobs ask for more than the caller grants, even when the job that asks (`badges`)
-is skipped on that run. The nested `check` job lowers its own token to `contents: read`, and
-only `badges` uses the write grant.
+whose nested jobs ask for more than the caller grants, even when the job that asks
+(`push-badges`) is skipped on that run. Every other nested job lowers its own token to
+`contents: read`, and only `push-badges` uses the write grant.
 
 `release.yml`:
 
@@ -94,8 +95,20 @@ jobs:
 | `ref` | string | empty | Ref to check out (empty = the caller's). Only this repo's self-test sets it. |
 | `ci-ref` | string | `main` | The plugin-ci ref (branch, tag or commit) the scripts are fetched at. |
 
-Outputs of the `check` job feed the `badges` job: tests passed, tests failed and the extra badge
-lines. The badges are force-pushed as the single commit of the orphan branch `badges`.
+With `badges` on, a push to the default branch runs two more jobs after `check`, whatever its
+result:
+
+- `render-badges` (token `contents: read`) builds the badge lines from the `check` job's outputs
+  (tests passed, tests failed and the extra badge lines) and the plugin manifest, renders them
+  with badge-maker, installed by `npm ci --ignore-scripts` from the lockfile in `scripts/badges`,
+  and uploads the SVG files as the artifact `plugin-ci-badges` (kept for 1 day).
+- `push-badges` (token `contents: write`) runs only if `render-badges` succeeded. It checks out
+  nothing, fetches no plugin-ci scripts and runs no npm, npx or node: it downloads the artifact,
+  refuses it unless it holds at least one file and every file is a `<name>.svg` (lowercase
+  letters, digits and hyphens) that starts with `<svg`, and force-pushes the files as the single
+  commit of the orphan branch `badges`.
+
+So third-party npm code never runs in the job that holds the write token.
 
 ### release.yml
 

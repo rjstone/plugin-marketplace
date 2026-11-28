@@ -33,9 +33,12 @@ the `scripts/ci.sh` contract.
   `self-test.yml`. To change badge-maker, edit `package.json` and regenerate the lockfile with
   `npm install --package-lock-only --ignore-scripts` in `scripts/badges`; never edit the lockfile
   by hand.
-- The "Fetch plugin-ci scripts" step is copied into `check.yml` (twice) and `release.yml`
-  (once) and must stay byte-identical; `tests/test-workflows.sh` checks it. Change all copies
-  together.
+- npm packages never run in a job that holds a write token: `check.yml` renders badges in
+  `render-badges` (read-only) and pushes them from `push-badges`, which runs only git (no
+  checkout, no plugin-ci scripts, no npm, npx or node).
+- The "Fetch plugin-ci scripts" step is copied into `check.yml` (the `check` and `render-badges`
+  jobs) and `release.yml` (once) and must stay byte-identical; `tests/test-workflows.sh` checks
+  it. Change all copies together.
 - Scripts start with `#!/usr/bin/env bash` and `set -euo pipefail` and pass `shellcheck`.
 - No em dashes in any file; use "-" or rephrase.
 - This repo is public: no secrets, account names or home-directory paths in any file.

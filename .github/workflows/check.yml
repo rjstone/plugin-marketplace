@@ -1,10 +1,13 @@
 # Reusable check for a plugin repo: the repo's own checks (scripts/ci.sh), Claude Code plugin
 # validation at a pinned CLI version, template drift warnings and test counts. On pushes to the
-# default branch, the "badges" job renders README badges and force-pushes them as the single
-# commit of the orphan branch "badges".
+# default branch, two jobs publish README badges as the single commit of the orphan branch
+# "badges": "render-badges" renders them with a read-only token (badge-maker, installed from the
+# lockfile in scripts/badges) and uploads the SVG files as an artifact; "push-badges" downloads
+# them, checks them and force-pushes them. Only push-badges has the write token, and it runs no
+# third-party code: no checkout, no plugin-ci scripts, no npm or node, only git.
 #
 # Called with workflow_call (uses: rjstone/plugin-ci/.github/workflows/check.yml@main). The
-# caller's job must grant "contents: write" (for the nested badges job; the nested check job
+# caller's job must grant "contents: write" (for the nested push-badges job; every other job
 # lowers its own token to read).
 #
 # The scripts are fetched from rjstone/plugin-ci at the "ci-ref" input into $RUNNER_TEMP, so
@@ -119,16 +122,15 @@ jobs:
             echo "$delim"
           } >> "$GITHUB_OUTPUT"
 
-  badges:
+  # Renders the badges with badge-maker (third-party npm code, installed from the lockfile in
+  # scripts/badges) under a read-only token, and hands the SVG files to push-badges as an artifact.
+  render-badges:
     needs: check
     if: ${{ always() && inputs.badges && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write
-    concurrency:
-      group: badges
-      cancel-in-progress: true
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -157,6 +159,49 @@ jobs:
           PLUGIN_JSON="$PLUGIN_PATH/.claude-plugin/plugin.json" \
             bash "$RUNNER_TEMP/plugin-ci/scripts/badge-spec.sh" > "$RUNNER_TEMP/badges.txt"
           bash "$RUNNER_TEMP/plugin-ci/scripts/badges.sh" "$RUNNER_TEMP/badges.txt" "$RUNNER_TEMP/badges"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin-ci-badges
+          path: ${{ runner.temp }}/badges
+          if-no-files-found: error
+          retention-days: 1
+
+  # Holds the write token and runs only git: no checkout, no plugin-ci scripts, no npm or node.
+  # It publishes the artifact only if every file is a <name>.svg that starts with "<svg".
+  push-badges:
+    needs: render-badges
+    if: ${{ always() && inputs.badges && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && needs.render-badges.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: badges
+      cancel-in-progress: true
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plugin-ci-badges
+          path: ${{ runner.temp }}/badges
+      - name: Check the badge files
+        run: |
+          cd "$RUNNER_TEMP/badges"
+          shopt -s nullglob dotglob
+          files=(*)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::no badge files in the artifact"
+            exit 1
+          fi
+          for f in "${files[@]}"; do
+            if ! [[ "$f" =~ ^[a-z0-9-]+\.svg$ ]] || [ -L "$f" ] || [ ! -f "$f" ]; then
+              echo "::error::unexpected entry in the badges artifact: $f"
+              exit 1
+            fi
+            if [ "$(head -c 4 -- "$f")" != "<svg" ]; then
+              echo "::error::not an SVG file: $f"
+              exit 1
+            fi
+          done
       - name: Push to the badges branch
         env:
           GH_TOKEN: ${{ github.token }}
