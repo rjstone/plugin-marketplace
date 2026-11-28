@@ -30,10 +30,15 @@ fi
 if [ -n "$manifest" ] && [ -f "$manifest" ]; then
   version=$(jq -r '.version // empty' "$manifest" 2>/dev/null || true)
   license=$(jq -r '.license // empty' "$manifest" 2>/dev/null || true)
-  [ -z "$version" ] || echo "version|version|v${version}|blue"
-  [ -z "$license" ] || echo "license|license|${license}|blue"
+  if [ -z "$version" ]; then :
+  elif [[ "$version" =~ ^[0-9A-Za-z.+-]+$ ]]; then echo "version|version|v${version}|blue"
+  else echo "badge-spec.sh: left out the version badge: unexpected characters in the version" >&2; fi
+  if [ -z "$license" ]; then :
+  elif [[ "$license" =~ ^[0-9A-Za-z.+\ ()-]+$ ]]; then echo "license|license|${license}|blue"
+  else echo "badge-spec.sh: left out the license badge: unexpected characters in the license" >&2; fi
 fi
 
+seen=" "
 while IFS= read -r line || [ -n "$line" ]; do
   [ -n "$line" ] || continue
   name=${line%%|*}
@@ -46,6 +51,12 @@ while IFS= read -r line || [ -n "$line" ]; do
       echo "badge-spec.sh: dropped badge line with a reserved name: $line" >&2
       continue ;;
   esac
+  case "$seen" in
+    *" $name "*)
+      echo "badge-spec.sh: dropped a duplicate badge line: $line" >&2
+      continue ;;
+  esac
+  seen="$seen$name "
   echo "$line"
 done <<< "${EXTRA_BADGES:-}"
 exit 0

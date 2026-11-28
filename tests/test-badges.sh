@@ -20,6 +20,12 @@ check "no manifest" "check|check|passing|brightgreen;" "$(spec RESULT=success PA
 check "extra lines are appended" "check|check|passing|brightgreen;python|python|3.x stdlib|blue;" "$(spec RESULT=success PASSED=0 FAILED=0 PLUGIN_JSON=/nonexistent EXTRA_BADGES='python|python|3.x stdlib|blue')"
 check "bad extra lines are dropped" "check|check|passing|brightgreen;skills|skills|26|blue;" "$(spec RESULT=success PASSED=0 FAILED=0 PLUGIN_JSON=/nonexistent EXTRA_BADGES=$'check|check|hacked|red\n\ntoo|few|fields\nBad Name|x|y|blue\nskills|skills|26|blue\na|b|c|d|e')"
 
+check "duplicate extra name keeps the first" "check|check|passing|brightgreen;skills|skills|1|blue;" "$(spec RESULT=success PASSED=0 FAILED=0 PLUGIN_JSON=/nonexistent EXTRA_BADGES=$'skills|skills|1|blue\nskills|skills|2|blue')"
+echo '{"version":"1|x","license":"MIT"}' > "$TMP/pv.json"
+check "version with a pipe leaves the badge out" "check|check|passing|brightgreen;license|license|MIT|blue;" "$(spec RESULT=success PASSED=0 FAILED=0 PLUGIN_JSON="$TMP/pv.json")"
+printf '{"version":"1.2.3","license":"MIT\\nevil|x|y|red"}' > "$TMP/pl.json"
+check "license with a newline leaves the badge out" "check|check|passing|brightgreen;version|version|v1.2.3|blue;" "$(spec RESULT=success PASSED=0 FAILED=0 PLUGIN_JSON="$TMP/pl.json")"
+
 # badges.sh, with a fake npx that prints an SVG.
 mkdir -p "$TMP/bin"
 printf '#!/usr/bin/env bash\necho "<svg/>"\n' > "$TMP/bin/npx"

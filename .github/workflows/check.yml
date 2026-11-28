@@ -52,6 +52,7 @@ permissions: {}
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     outputs:
@@ -120,8 +121,9 @@ jobs:
 
   badges:
     needs: check
-    if: ${{ always() && inputs.badges && github.event_name == 'push' && github.ref_name == github.event.repository.default_branch }}
+    if: ${{ always() && inputs.badges && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     concurrency:

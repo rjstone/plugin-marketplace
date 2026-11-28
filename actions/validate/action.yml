@@ -4,7 +4,7 @@ inputs:
   plugin-path:
     description: Path of the plugin folder, relative to the working directory.
     default: .
-  directory-profile:
+  validate-directory:
     description: Also validate with the plugin-directory profile ('true' or 'false').
     default: 'true'
   plugin-tests:
@@ -21,6 +21,6 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       env:
         PLUGIN_PATH: ${{ inputs.plugin-path }}
-        VALIDATE_DIRECTORY: ${{ inputs.directory-profile }}
+        VALIDATE_DIRECTORY: ${{ inputs.validate-directory }}
         PLUGIN_TESTS: ${{ inputs.plugin-tests }}
       run: bash "$GITHUB_ACTION_PATH/validate.sh"

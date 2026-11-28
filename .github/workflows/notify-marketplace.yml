@@ -41,6 +41,7 @@ permissions:
 jobs:
   notify:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Find the tag
         id: tag
@@ -60,7 +61,7 @@ jobs:
               | grep -E '^v?[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
           fi
           # Only a plain release tag goes on (no shell or output injection through a tag name).
-          if ! printf '%s' "$tag" | grep -Eqx 'v?[0-9]+\.[0-9]+\.[0-9]+'; then
+          if ! [[ "$tag" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "not a release tag: '$tag'"; exit 1
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"

@@ -130,7 +130,10 @@ Secret `private-key` (required): a private key (`.pem`) generated for the App. T
 
 Environment it gets:
 
-- `CI_BASE_SHA`: the pull request base commit, else the commit before the push.
+- `CI_BASE_SHA`: the pull request base commit, else the commit before the push. It is all zeros on
+  the first push of a branch or tag, and with the default `fetch-depth: 1` the commit it names is
+  usually not in the clone. A script that compares against it must treat a missing or all-zero
+  base as "nothing to compare"; a caller that needs history sets `fetch-depth: 0`.
 - `CI_BADGES`: a file the script may append extra badge lines to, one `name|label|message|color`
   per line.
 
@@ -170,3 +173,12 @@ The tests are bash, need no network and use fixture logs and a fixture plugin un
 
 `actions/validate` is a composite action for workflows that are not the shared ones and need the
 same pinned `claude plugin validate`: `uses: rjstone/plugin-ci/actions/validate@main`.
+
+| Input | Default | What it does |
+|---|---|---|
+| `plugin-path` | `.` | Folder of the plugin, relative to the working directory. |
+| `validate-directory` | `true` | Also validate with the plugin-directory profile. |
+| `plugin-tests` | `false` | Also run the plugin's unit tests. |
+| `working-directory` | `.` | Folder to run in (the repository root, normally). |
+
+The caller must have Node available (run `actions/setup-node` first), because the script uses `npx`.
