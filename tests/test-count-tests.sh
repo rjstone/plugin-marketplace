@@ -15,5 +15,6 @@ check "claude plugin test, 'Ran N tests across' not read as unittest" "passed=36
 check "CR and ANSI codes"        "passed=3 failed=1 "  "$(out $L/crlf-ansi.log)"
 check "several logs are added up" "passed=61 failed=0 " "$(out $L/node-tap.log $L/unittest-ok.log $L/plugin-test.log)"
 check "two summaries in one log" "passed=30 failed=0 " "$(cat $L/node-tap.log $L/node-tap.log > "$TMP/two.log"; out "$TMP/two.log")"
+check "last line without a trailing newline" "passed=2 failed=1 " "$(out $L/no-trailing-newline.log)"
 check "missing log"              "passed=0 failed=0 "  "$(out /nonexistent.log)"
 finish

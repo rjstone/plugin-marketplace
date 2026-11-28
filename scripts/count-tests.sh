@@ -25,7 +25,7 @@ if [ "${#logs[@]}" -gt 0 ]; then
     for f in "${logs[@]}"; do
       # Strip CR and ANSI colour/cursor escapes, then mark the end of each log.
       sed -e 's/\r$//' -e 's/\x1b\[[0-9;]*[A-Za-z]//g' "$f"
-      echo "@@END@@"
+      printf '\n@@END@@\n'
     done | awk '
       function key(list, name,   n, parts, i, kv) {
         n = split(list, parts, /, */)
