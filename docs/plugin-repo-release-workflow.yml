@@ -1,17 +1,7 @@
-# Copy into a plugin repo as .github/workflows/notify-marketplace.yml.
-#
-# Starts the marketplace's update workflow so a new release is listed within minutes instead of
-# at the next daily run: on a release tag push (vX.Y.Z or X.Y.Z), or by hand (Actions >
-# notify-marketplace > Run workflow) for a tag pushed before this workflow existed. The marketplace
-# resolves the latest release tag itself; the tag sent here only labels its run. The steps live
-# in rjstone/plugin-ci (reusable workflow, called at @main).
-#
-# Setup in THIS plugin repo (Settings -> Secrets and variables -> Actions):
-#   - variable MARKETPLACE_APP_CLIENT_ID: the GitHub App's Client ID (App settings page, "Iv...")
-#   - secret   MARKETPLACE_APP_PRIVATE_KEY: a private key (.pem) generated for that App
-# The App needs only "Actions: Read and write" on the marketplace repo (no Contents permission).
-# To target another marketplace than rjstone/plugin-marketplace, pass the `marketplace-owner`
-# and `marketplace-repo` inputs under `with:`.
+# Starts rjstone/plugin-marketplace's update workflow when a release tag is pushed, or by hand.
+# The steps live in rjstone/plugin-ci (reusable workflow, called at @main).
+# Setup in this repo: variable MARKETPLACE_APP_CLIENT_ID and secret MARKETPLACE_APP_PRIVATE_KEY
+# (the GitHub App needs only "Actions: Read and write" on the marketplace repo).
 name: notify-marketplace
 on:
   push:

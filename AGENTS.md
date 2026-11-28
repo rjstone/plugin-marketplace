@@ -380,6 +380,8 @@ separate programs.
 | `npm test` | unit and end-to-end tests (`node --test`) |
 | `npm run typecheck` | `tsc` in strict mode (installs `typescript` and `@types/node` into the gitignored `node_modules`) |
 
+Before committing, run `bash scripts/ci.sh` and `claude plugin validate .`.
+
 How a config `source` maps into each catalog. "Lock" means that plugin's entry in
 `plugins.lock.json`:
 
