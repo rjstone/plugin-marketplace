@@ -33,7 +33,8 @@ export default defineMarketplace({
       description:
         'Offline, version-pinned documentation for coding agents: search and read DevDocs documentation and Dash/Zeal docsets with your own notes (CLI or MCP server), and build trimmed docvols from Sphinx, Doxygen and llms.txt sites.',
       // Skills plus docshelf's MCP server (python3); the repo root is the plugin.
-      source: { type: 'github', repo: 'rjstone/docshelf-plugin' },
+      // Held until this plugin's v0.2.0, which renames it; then rename this entry and drop the hold.
+      source: { type: 'github', repo: 'rjstone/docshelf-plugin', ref: 'v0.1.0' },
       pi: true,
     },
     {
@@ -41,7 +42,8 @@ export default defineMarketplace({
       description:
         'Skills for developing with opencode v2: writing plugins (@opencode/plugin, SDK, client), the CLI and TUI, the server HTTP API (OpenAPI lookup), and OpenCode Console administration and inference.',
       // Skills only; the repo root is the plugin.
-      source: { type: 'github', repo: 'rjstone/opencode-dev-plugin' },
+      // Held until this plugin's v0.2.0, which renames it; then rename this entry and drop the hold.
+      source: { type: 'github', repo: 'rjstone/opencode-dev-plugin', ref: 'v0.1.1' },
       pi: true,
     },
     // Plugins are listed at their latest semver release tag (vX.Y.Z or X.Y.Z), resolved
