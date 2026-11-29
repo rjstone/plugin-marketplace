@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Print README badge lines (name|label|message|color) for scripts/badges.sh.
+# Print README badge lines (name|label|message|color, with an optional |logo) for
+# scripts/badges.sh.
 #
 # Environment:
 #   RESULT        the check job's result: success, failure, cancelled, ...
@@ -14,11 +15,12 @@ result=${RESULT:-}
 passed=${PASSED:-0}
 failed=${FAILED:-0}
 manifest=${PLUGIN_JSON:-}
+logos="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/badges/logos"
 
 case "$result" in
-  success) echo "check|check|passing|brightgreen" ;;
-  failure) echo "check|check|failing|red" ;;
-  *) echo "check|check|${result}|lightgrey" ;;
+  success) echo "check|check|passing|brightgreen|githubactions" ;;
+  failure) echo "check|check|failing|red|githubactions" ;;
+  *) echo "check|check|${result}|lightgrey|githubactions" ;;
 esac
 
 if [ "$failed" -gt 0 ]; then
@@ -42,8 +44,14 @@ seen=" "
 while IFS= read -r line || [ -n "$line" ]; do
   [ -n "$line" ] || continue
   name=${line%%|*}
-  if ! [[ "$line" =~ ^[a-z0-9-]+\|[^|]+\|[^|]+\|[#A-Za-z0-9]+$ ]]; then
+  if ! [[ "$line" =~ ^[a-z0-9-]+\|[^|]+\|[^|]+\|[#A-Za-z0-9]+(\|[a-z0-9]+)?$ ]]; then
     echo "badge-spec.sh: dropped invalid badge line: $line" >&2
+    continue
+  fi
+  logo=""
+  if [[ "$line" =~ ^[^|]+\|[^|]+\|[^|]+\|[^|]+\|([a-z0-9]+)$ ]]; then logo=${BASH_REMATCH[1]}; fi
+  if [ -n "$logo" ] && [ ! -f "$logos/$logo.svg" ]; then
+    echo "badge-spec.sh: dropped a badge line with an unknown logo: $line" >&2
     continue
   fi
   case "$name" in

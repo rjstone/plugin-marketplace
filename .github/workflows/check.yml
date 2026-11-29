@@ -1,14 +1,11 @@
 # Reusable check for a plugin repo: the repo's own checks (scripts/ci.sh), Claude Code plugin
 # validation at a pinned CLI version, template drift warnings and test counts. On pushes to the
-# default branch, two jobs publish README badges as the single commit of the orphan branch
-# "badges": "render-badges" renders them with a read-only token (badge-maker, installed from the
-# lockfile in scripts/badges) and uploads the SVG files as an artifact; "push-badges" downloads
-# them, checks them and force-pushes them. Only push-badges has the write token, and it runs no
-# third-party code: no checkout, no plugin-ci scripts, no npm or node, only git.
+# default branch it then calls badges.yml, which renders the README badges and publishes them
+# as the single commit of the orphan branch "badges".
 #
 # Called with workflow_call (uses: rjstone/plugin-ci/.github/workflows/check.yml@main). The
-# caller's job must grant "contents: write" (for the nested push-badges job; every other job
-# lowers its own token to read).
+# caller's job must grant "contents: write" (for badges.yml's push job; every other job lowers
+# its own token to read).
 #
 # The scripts are fetched into $RUNNER_TEMP from this workflow's own repository and commit
 # (job.workflow_repository, job.workflow_sha), so the workflow and its scripts always match and
@@ -60,9 +57,7 @@ jobs:
     permissions:
       contents: read
     outputs:
-      passed: ${{ steps.counts.outputs.passed }}
-      failed: ${{ steps.counts.outputs.failed }}
-      extra: ${{ steps.counts.outputs.extra }}
+      badge-spec: ${{ steps.spec.outputs.spec }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -125,96 +120,33 @@ jobs:
             if [ -n "$extra" ]; then printf '%s\n' "$extra"; fi
             echo "$delim"
           } >> "$GITHUB_OUTPUT"
-
-  # Renders the badges with badge-maker (third-party npm code, installed from the lockfile in
-  # scripts/badges) under a read-only token, and hands the SVG files to push-badges as an artifact.
-  render-badges:
-    needs: check
-    if: ${{ always() && inputs.badges && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-      - name: Fetch plugin-ci scripts
+      # The badge lines for this run (name|label|message|color|logo), built here because this
+      # job has the checkout and the counts. The badges job renders and publishes them.
+      - name: Badge spec
+        id: spec
+        if: always()
         env:
-          CI_REPO: ${{ job.workflow_repository || 'rjstone/plugin-ci' }}
-          CI_SHA: ${{ job.workflow_sha || 'main' }}
-        run: |
-          echo "plugin-ci scripts: $CI_REPO at $CI_SHA"
-          git init -q "$RUNNER_TEMP/plugin-ci"
-          git -C "$RUNNER_TEMP/plugin-ci" fetch -q --depth 1 "https://github.com/$CI_REPO" "$CI_SHA"
-          git -C "$RUNNER_TEMP/plugin-ci" checkout -q FETCH_HEAD
-      - name: Render badges
-        env:
-          RESULT: ${{ needs.check.result }}
-          PASSED: ${{ needs.check.outputs.passed }}
-          FAILED: ${{ needs.check.outputs.failed }}
-          EXTRA_BADGES: ${{ needs.check.outputs.extra }}
+          RESULT: ${{ job.status }}
+          PASSED: ${{ steps.counts.outputs.passed }}
+          FAILED: ${{ steps.counts.outputs.failed }}
+          EXTRA_BADGES: ${{ steps.counts.outputs.extra }}
           PLUGIN_PATH: ${{ inputs.plugin-path }}
         run: |
-          PLUGIN_JSON="$PLUGIN_PATH/.claude-plugin/plugin.json" \
-            bash "$RUNNER_TEMP/plugin-ci/scripts/badge-spec.sh" > "$RUNNER_TEMP/badges.txt"
-          bash "$RUNNER_TEMP/plugin-ci/scripts/badges.sh" "$RUNNER_TEMP/badges.txt" "$RUNNER_TEMP/badges"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: plugin-ci-badges
-          path: ${{ runner.temp }}/badges
-          if-no-files-found: error
-          retention-days: 1
+          delim="SPEC_$(openssl rand -hex 16)"
+          {
+            echo "spec<<$delim"
+            PLUGIN_JSON="$PLUGIN_PATH/.claude-plugin/plugin.json" \
+              bash "$RUNNER_TEMP/plugin-ci/scripts/badge-spec.sh"
+            echo "$delim"
+          } >> "$GITHUB_OUTPUT"
 
-  # Holds the write token and runs only git: no checkout, no plugin-ci scripts, no npm or node.
-  # It publishes the artifact only if every file is a <name>.svg that starts with "<svg".
-  push-badges:
-    needs: render-badges
-    if: ${{ always() && inputs.badges && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && needs.render-badges.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+  # Renders and publishes the badges (rjstone/plugin-ci, badges.yml): only on pushes to the
+  # default branch, whatever the check job's result.
+  badges:
+    needs: check
+    if: ${{ always() && inputs.badges && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && needs.check.outputs.badge-spec != '' }}
     permissions:
-      contents: write
-    concurrency:
-      group: badges
-      cancel-in-progress: true
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: plugin-ci-badges
-          path: ${{ runner.temp }}/badges
-      - name: Check the badge files
-        run: |
-          cd "$RUNNER_TEMP/badges"
-          shopt -s nullglob dotglob
-          files=(*)
-          if [ "${#files[@]}" -eq 0 ]; then
-            echo "::error::no badge files in the artifact"
-            exit 1
-          fi
-          for f in "${files[@]}"; do
-            if ! [[ "$f" =~ ^[a-z0-9-]+\.svg$ ]] || [ -L "$f" ] || [ ! -f "$f" ]; then
-              echo "::error::unexpected entry in the badges artifact: $f"
-              exit 1
-            fi
-            if [ "$(head -c 4 -- "$f")" != "<svg" ]; then
-              echo "::error::not an SVG file: $f"
-              exit 1
-            fi
-          done
-      - name: Push to the badges branch
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
-        run: |
-          cd "$RUNNER_TEMP/badges"
-          git init -q -b badges
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -q -m "badges for $SHA"
-          git push -q --force "https://x-access-token:$GH_TOKEN@github.com/$REPO.git" badges
+      contents: write   # for badges.yml's push-badges job; its render job lowers it to read
+    uses: rjstone/plugin-ci/.github/workflows/badges.yml@main
+    with:
+      spec: ${{ needs.check.outputs.badge-spec }}

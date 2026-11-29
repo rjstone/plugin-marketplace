@@ -5,7 +5,7 @@ this file.
 
 ## What this repo is
 
-Shared GitHub Actions CI for the maintainer's plugin repos: three reusable workflows, one
+Shared GitHub Actions CI for the maintainer's plugin repos: four reusable workflows, one
 composite action and the bash scripts they run. `README.md` documents the callers, the inputs and
 the `scripts/ci.sh` contract.
 
@@ -13,10 +13,10 @@ the `scripts/ci.sh` contract.
 
 | Path | What it is |
 |---|---|
-| `.github/workflows/check.yml`, `release.yml`, `notify-marketplace.yml` | the reusable workflows (`workflow_call`) |
+| `.github/workflows/check.yml`, `badges.yml`, `release.yml`, `notify-marketplace.yml` | the reusable workflows (`workflow_call`); `check.yml` calls `badges.yml` |
 | `.github/workflows/self-test.yml` | this repo's own CI |
 | `actions/validate/` | composite action and `validate.sh`: `claude plugin validate` at the version pinned in its `package.json` |
-| `scripts/` | `count-tests.sh`, `badge-spec.sh`, `badges.sh`, `version-guard.sh`, `run-template-drift.sh`; `badges/` holds the npm project that locks badge-maker |
+| `scripts/` | `count-tests.sh`, `badge-spec.sh`, `badges.sh`, `version-guard.sh`, `run-template-drift.sh`; `badges/` holds the npm project that locks badge-maker, `render-logo.cjs` and `logos/` (Simple Icons SVGs a badge line can name) |
 | `tests/` | `test-*.sh` (source `tests/lib.sh`), `run.sh`, fixture logs and a fixture plugin |
 
 ## Rules
@@ -38,15 +38,15 @@ the `scripts/ci.sh` contract.
   badge-maker and the Claude Code CLI version. Read the `self-test` run on such a PR before
   merging: a merge reaches every plugin repo at once. actionlint (a tarball and its sha256) and
   the Node version are updated by hand.
-- npm packages never run in a job that holds a write token: `check.yml` renders badges in
+- npm packages never run in a job that holds a write token: `badges.yml` renders badges in
   `render-badges` (read-only) and pushes them from `push-badges`, which runs only git (no
   checkout, no plugin-ci scripts, no npm, npx or node).
 - The shared workflows fetch their scripts from `job.workflow_repository` at `job.workflow_sha`
   (the workflow file's own repo and commit), falling back to this repo's `main` if a value is
   empty; the step prints which it used. There is no ref input. `.github/actionlint.yaml`
   ignores actionlint's complaint about those two properties until a release knows them.
-- The "Fetch plugin-ci scripts" step is copied into `check.yml` (the `check` and `render-badges`
-  jobs) and `release.yml` (once) and must stay byte-identical; `tests/test-workflows.sh` checks
+- The "Fetch plugin-ci scripts" step is copied into `check.yml`, `badges.yml` and `release.yml`
+  (once each) and must stay byte-identical; `tests/test-workflows.sh` checks
   it. Change all copies together.
 - Scripts start with `#!/usr/bin/env bash` and `set -euo pipefail` and pass `shellcheck`.
 - No em dashes in any file; use "-" or rephrase.

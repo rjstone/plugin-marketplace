@@ -95,20 +95,9 @@ jobs:
 | `repository` | string | empty | Repository to check out (empty = the caller's). Only this repo's self-test sets it. |
 | `ref` | string | empty | Ref to check out (empty = the caller's). Only this repo's self-test sets it. |
 
-With `badges` on, a push to the default branch runs two more jobs after `check`, whatever its
-result:
-
-- `render-badges` (token `contents: read`) builds the badge lines from the `check` job's outputs
-  (tests passed, tests failed and the extra badge lines) and the plugin manifest, renders them
-  with badge-maker, installed by `npm ci --ignore-scripts` from the lockfile in `scripts/badges`,
-  and uploads the SVG files as the artifact `plugin-ci-badges` (kept for 1 day).
-- `push-badges` (token `contents: write`) runs only if `render-badges` succeeded. It checks out
-  nothing, fetches no plugin-ci scripts and runs no npm, npx or node: it downloads the artifact,
-  refuses it unless it holds at least one file and every file is a `<name>.svg` (lowercase
-  letters, digits and hyphens) that starts with `<svg`, and force-pushes the files as the single
-  commit of the orphan branch `badges`.
-
-So third-party npm code never runs in the job that holds the write token.
+With `badges` on, a push to the default branch then calls `badges.yml` (below) with the badge
+lines for the run: `check` (with the GitHub Actions logo), `tests`, `version` and `license` from
+the plugin manifest, then the lines `scripts/ci.sh` appended to `$CI_BADGES`.
 
 #### Template drift
 
@@ -124,6 +113,43 @@ shared files, so plugin repos carry no copy of either.
   passed on, so the template's own check fails when its list names a path it no longer has.
 - The step runs code from the template's `maintenance` branch with the `check` job's read-only
   token. Only name a template you control.
+
+### badges.yml
+
+Renders badge lines and publishes them on the calling repo's orphan branch `badges`. `check.yml`
+calls it; a repo that runs its own test workflow can call it directly:
+
+```yaml
+  badges:
+    needs: test
+    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: write
+    uses: rjstone/plugin-ci/.github/workflows/badges.yml@main
+    with:
+      spec: ${{ needs.test.outputs.badge-spec }}
+      keep-others: true
+```
+
+| Input | Type | Default | Meaning |
+|---|---|---|---|
+| `spec` | string (required) | none | Badge lines, one per line: `name\|label\|message\|color`, with an optional fifth field naming a logo in `scripts/badges/logos/`. Each becomes `<name>.svg`. |
+| `keep-others` | boolean | `false` | Keep the badges already on the branch that this call does not render. Set it in every caller when several workflows of one repo publish badges. |
+
+The caller decides when to publish: only for pushes or scheduled runs on the default branch,
+never for pull requests (a fork's pull request must not publish its numbers).
+
+- `render-badges` (token `contents: read`) renders the lines with badge-maker, installed by
+  `npm ci --ignore-scripts` from the lockfile in `scripts/badges`, and uploads the SVG files as
+  the artifact `plugin-ci-badges` (kept for 1 day).
+- `push-badges` (token `contents: write`) checks out nothing, fetches no plugin-ci scripts and
+  runs no npm, npx or node: it downloads the artifact, refuses it unless it holds at least one
+  file and every file is a `<name>.svg` (lowercase letters, digits and hyphens) that starts with
+  `<svg`, and pushes the files as the single commit of the branch. With `keep-others` it first
+  carries over the badges already there, and pushes only if the branch has not moved since it
+  read them (three tries).
+
+So third-party npm code never runs in the job that holds the write token.
 
 ### release.yml
 

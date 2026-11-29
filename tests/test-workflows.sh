@@ -17,7 +17,7 @@ step_bodies() {
 
 mkdir -p "$TMP/steps"
 count=0
-for f in .github/workflows/check.yml .github/workflows/release.yml; do
+for f in .github/workflows/check.yml .github/workflows/badges.yml .github/workflows/release.yml; do
   step_bodies "$f" "$TMP/steps/$(basename "$f")"
 done
 for s in "$TMP"/steps/*.*.[0-9]*; do

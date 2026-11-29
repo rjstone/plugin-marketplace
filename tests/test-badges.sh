@@ -12,19 +12,22 @@ M2="$TMP/plugin2.json"
 echo '{"version":"1.2.3","license":"MIT"}' > "$M"
 echo '{"version":"1.2.3"}' > "$M2"
 
-check "success with counts" "check|check|passing|brightgreen;tests|tests|15 passed|brightgreen;version|version|v1.2.3|blue;license|license|MIT|blue;" "$(spec RESULT=success PASSED=15 FAILED=0 PLUGIN_JSON="$M")"
-check "failure with failed tests" "check|check|failing|red;tests|tests|2 failed|red;version|version|v1.2.3|blue;license|license|MIT|blue;" "$(spec RESULT=failure PASSED=13 FAILED=2 PLUGIN_JSON="$M")"
-check "cancelled, no tests found" "check|check|cancelled|lightgrey;version|version|v1.2.3|blue;license|license|MIT|blue;" "$(spec RESULT=cancelled PASSED=0 FAILED=0 PLUGIN_JSON="$M")"
-check "no license in the manifest" "check|check|passing|brightgreen;version|version|v1.2.3|blue;" "$(spec RESULT=success PASSED=0 FAILED=0 PLUGIN_JSON="$M2")"
-check "no manifest" "check|check|passing|brightgreen;" "$(spec RESULT=success PASSED=0 FAILED=0 PLUGIN_JSON=/nonexistent)"
-check "extra lines are appended" "check|check|passing|brightgreen;python|python|3.x stdlib|blue;" "$(spec RESULT=success PASSED=0 FAILED=0 PLUGIN_JSON=/nonexistent EXTRA_BADGES='python|python|3.x stdlib|blue')"
-check "bad extra lines are dropped" "check|check|passing|brightgreen;skills|skills|26|blue;" "$(spec RESULT=success PASSED=0 FAILED=0 PLUGIN_JSON=/nonexistent EXTRA_BADGES=$'check|check|hacked|red\n\ntoo|few|fields\nBad Name|x|y|blue\nskills|skills|26|blue\na|b|c|d|e')"
+check "success with counts" "check|check|passing|brightgreen|githubactions;tests|tests|15 passed|brightgreen;version|version|v1.2.3|blue;license|license|MIT|blue;" "$(spec RESULT=success PASSED=15 FAILED=0 PLUGIN_JSON="$M")"
+check "failure with failed tests" "check|check|failing|red|githubactions;tests|tests|2 failed|red;version|version|v1.2.3|blue;license|license|MIT|blue;" "$(spec RESULT=failure PASSED=13 FAILED=2 PLUGIN_JSON="$M")"
+check "cancelled, no tests found" "check|check|cancelled|lightgrey|githubactions;version|version|v1.2.3|blue;license|license|MIT|blue;" "$(spec RESULT=cancelled PASSED=0 FAILED=0 PLUGIN_JSON="$M")"
+check "no license in the manifest" "check|check|passing|brightgreen|githubactions;version|version|v1.2.3|blue;" "$(spec RESULT=success PASSED=0 FAILED=0 PLUGIN_JSON="$M2")"
+check "no manifest" "check|check|passing|brightgreen|githubactions;" "$(spec RESULT=success PASSED=0 FAILED=0 PLUGIN_JSON=/nonexistent)"
+check "extra lines are appended" "check|check|passing|brightgreen|githubactions;python|python|3.x stdlib|blue;" "$(spec RESULT=success PASSED=0 FAILED=0 PLUGIN_JSON=/nonexistent EXTRA_BADGES='python|python|3.x stdlib|blue')"
+check "bad extra lines are dropped" "check|check|passing|brightgreen|githubactions;skills|skills|26|blue;" "$(spec RESULT=success PASSED=0 FAILED=0 PLUGIN_JSON=/nonexistent EXTRA_BADGES=$'check|check|hacked|red\n\ntoo|few|fields\nBad Name|x|y|blue\nskills|skills|26|blue\na|b|c|d|e')"
 
-check "duplicate extra name keeps the first" "check|check|passing|brightgreen;skills|skills|1|blue;" "$(spec RESULT=success PASSED=0 FAILED=0 PLUGIN_JSON=/nonexistent EXTRA_BADGES=$'skills|skills|1|blue\nskills|skills|2|blue')"
+check "an extra line may name a logo" "check|check|passing|brightgreen|githubactions;scan|SkillSpector|passing|brightgreen|nvidia;" "$(spec RESULT=success PASSED=0 FAILED=0 PLUGIN_JSON=/nonexistent EXTRA_BADGES='scan|SkillSpector|passing|brightgreen|nvidia')"
+check "a bad logo name drops the line" "check|check|passing|brightgreen|githubactions;" "$(spec RESULT=success PASSED=0 FAILED=0 PLUGIN_JSON=/nonexistent EXTRA_BADGES='scan|SkillSpector|passing|brightgreen|../x')"
+
+check "duplicate extra name keeps the first" "check|check|passing|brightgreen|githubactions;skills|skills|1|blue;" "$(spec RESULT=success PASSED=0 FAILED=0 PLUGIN_JSON=/nonexistent EXTRA_BADGES=$'skills|skills|1|blue\nskills|skills|2|blue')"
 echo '{"version":"1|x","license":"MIT"}' > "$TMP/pv.json"
-check "version with a pipe leaves the badge out" "check|check|passing|brightgreen;license|license|MIT|blue;" "$(spec RESULT=success PASSED=0 FAILED=0 PLUGIN_JSON="$TMP/pv.json")"
+check "version with a pipe leaves the badge out" "check|check|passing|brightgreen|githubactions;license|license|MIT|blue;" "$(spec RESULT=success PASSED=0 FAILED=0 PLUGIN_JSON="$TMP/pv.json")"
 printf '{"version":"1.2.3","license":"MIT\\nevil|x|y|red"}' > "$TMP/pl.json"
-check "license with a newline leaves the badge out" "check|check|passing|brightgreen;version|version|v1.2.3|blue;" "$(spec RESULT=success PASSED=0 FAILED=0 PLUGIN_JSON="$TMP/pl.json")"
+check "license with a newline leaves the badge out" "check|check|passing|brightgreen|githubactions;version|version|v1.2.3|blue;" "$(spec RESULT=success PASSED=0 FAILED=0 PLUGIN_JSON="$TMP/pl.json")"
 
 # badges.sh, with a stub badge command (BADGE_COMMAND) that prints an SVG, so no network is used.
 printf '#!/usr/bin/env bash\necho "<svg/>"\n' > "$TMP/badge"
@@ -33,6 +36,17 @@ printf 'check|check|passing|brightgreen\ntests|tests|3 passed|brightgreen\n' > "
 
 check "renders one file per line" "check.svg tests.svg " "$(BADGE_COMMAND="$TMP/badge" bash scripts/badges.sh "$TMP/spec.txt" "$TMP/out" >/dev/null; (cd "$TMP/out" && printf '%s ' *))"
 check "rejects a bad badge name" "1" "$(printf 'Bad Name|x|y|blue\n' > "$TMP/bad.txt"; BADGE_COMMAND="$TMP/badge" bash scripts/badges.sh "$TMP/bad.txt" "$TMP/out2" >/dev/null 2>&1 || echo $?)"
+
+# A fifth field names a logo: a file scripts/badges/logos/<logo>.svg must exist.
+printf 'scan|SkillSpector|passing|brightgreen|nvidia\n' > "$TMP/logo.txt"
+check "a known logo renders" "scan.svg " "$(BADGE_COMMAND="$TMP/badge" bash scripts/badges.sh "$TMP/logo.txt" "$TMP/out-logo" >/dev/null; (cd "$TMP/out-logo" && printf '%s ' *))"
+printf 'scan|SkillSpector|passing|brightgreen|nosuchlogo\n' > "$TMP/nologo.txt"
+check "an unknown logo is refused" "1" "$(BADGE_COMMAND="$TMP/badge" bash scripts/badges.sh "$TMP/nologo.txt" "$TMP/out-nologo" >/dev/null 2>&1 || echo $?)"
+printf 'scan|SkillSpector|passing|brightgreen|../x\n' > "$TMP/badlogo.txt"
+check "a logo name with a path is refused" "1" "$(BADGE_COMMAND="$TMP/badge" bash scripts/badges.sh "$TMP/badlogo.txt" "$TMP/out-badlogo" >/dev/null 2>&1 || echo $?)"
+for f in scripts/badges/logos/*.svg; do
+  check "$(basename "$f") is a one-file SVG icon" "<svg" "$(head -c 4 "$f")"
+done
 
 # badges.sh with no BADGE_COMMAND installs from the lockfile next to it, and refuses to run
 # without one. A copy of the script with a package.json but no package-lock.json; a fake npm on

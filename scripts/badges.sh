@@ -3,8 +3,9 @@
 #
 #   bash scripts/badges.sh SPEC OUTDIR
 #
-# SPEC has one badge per line: name|label|message|color (color: a badge-maker name such as
-# brightgreen, red, blue, lightgrey, or #rgb / #rrggbb). Each becomes OUTDIR/<name>.svg.
+# SPEC has one badge per line: name|label|message|color or name|label|message|color|logo (color:
+# a badge-maker name such as brightgreen, red, blue, lightgrey, or #rgb / #rrggbb; logo: the
+# name of a file badges/logos/<logo>.svg next to this script). Each becomes OUTDIR/<name>.svg.
 # Empty lines and lines starting with # are skipped. Lives in plugin-ci and is run by check.yml's
 # "render-badges" job, which builds SPEC with badge-spec.sh; the "push-badges" job then pushes
 # OUTDIR to the orphan branch "badges".
@@ -23,9 +24,10 @@ set -euo pipefail
 spec=${1:?usage: badges.sh SPEC OUTDIR}
 out=${2:?usage: badges.sh SPEC OUTDIR}
 
-badge=${BADGE_COMMAND:-}
+project="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/badges"
+stub=${BADGE_COMMAND:-}
+badge=$stub
 if [ -z "$badge" ]; then
-  project="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/badges"
   if [ ! -f "$project/package.json" ] || [ ! -f "$project/package-lock.json" ]; then
     echo "badges.sh: missing $project/package.json or package-lock.json: badge-maker must be installed from the lockfile" >&2
     exit 1
@@ -36,12 +38,22 @@ fi
 
 mkdir -p "$out"
 
-while IFS='|' read -r name label message color || [ -n "${name:-}" ]; do
+while IFS='|' read -r name label message color logo || [ -n "${name:-}" ]; do
   case "$name" in ''|'#'*) continue ;; esac
   if ! [[ "$name" =~ ^[a-z0-9-]+$ ]]; then
     echo "badges.sh: bad badge name: $name" >&2
     exit 1
   fi
-  "$badge" "$label" "$message" ":$color" > "$out/$name.svg"
+  if [ -n "${logo:-}" ]; then
+    if ! [[ "$logo" =~ ^[a-z0-9]+$ ]] || [ ! -f "$project/logos/$logo.svg" ]; then
+      echo "badges.sh: unknown logo for badge $name: $logo" >&2
+      exit 1
+    fi
+  fi
+  if [ -n "${logo:-}" ] && [ -z "$stub" ]; then
+    node "$project/render-logo.cjs" "$label" "$message" "$color" "$project/logos/$logo.svg" > "$out/$name.svg"
+  else
+    "$badge" "$label" "$message" ":$color" > "$out/$name.svg"
+  fi
   echo "wrote $out/$name.svg ($label: $message)"
 done < "$spec"

@@ -47,12 +47,13 @@ jobs:
       # step also fails when the lockfile is out of sync with scripts/badges/package.json.
       - name: Render two badges with the locked badge-maker
         run: |
-          printf 'check|check|passing|brightgreen\ntests|tests|3 passed|brightgreen\n' > "$RUNNER_TEMP/spec.txt"
+          printf 'check|check|passing|brightgreen|githubactions\ntests|tests|3 passed|brightgreen\n' > "$RUNNER_TEMP/spec.txt"
           bash scripts/badges.sh "$RUNNER_TEMP/spec.txt" "$RUNNER_TEMP/badges"
           for f in check tests; do
             test -f "$RUNNER_TEMP/badges/$f.svg"
             head -c 4 "$RUNNER_TEMP/badges/$f.svg" | grep -q '^<svg'
           done
+          grep -q '<image' "$RUNNER_TEMP/badges/check.svg" # the logo is embedded
 
   validate-action:
     runs-on: ubuntu-latest
