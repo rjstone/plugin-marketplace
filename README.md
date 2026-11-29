@@ -64,7 +64,7 @@ permissions: {}
 jobs:
   release:
     # On a push to main, only a release commit starts a release; other pushes show as skipped.
-    if: ${{ github.event_name != 'push' || github.ref_type == 'tag' || startsWith(github.event.head_commit.message, 'chore(release): v') }}
+    if: "${{ github.event_name != 'push' || github.ref_type == 'tag' || startsWith(github.event.head_commit.message, 'chore(release): v') }}"
     permissions:
       contents: write   # the release commit, the tag and the GitHub Release
       actions: write    # to start check.yml on the release commit of a manual run
