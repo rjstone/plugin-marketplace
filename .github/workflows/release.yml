@@ -5,7 +5,8 @@
 # Called with workflow_call (uses: rjstone/plugin-ci/.github/workflows/release.yml@main) from a
 # workflow triggered by the tag push. The caller's job must grant "contents: write".
 #
-# The version guard is fetched from rjstone/plugin-ci at the "ci-ref" input into $RUNNER_TEMP.
+# The version guard is fetched into $RUNNER_TEMP from this workflow's own repository and commit
+# (job.workflow_repository, job.workflow_sha).
 # Actions are pinned to commit SHAs (the version is in the comment).
 name: release
 on:
@@ -19,10 +20,6 @@ on:
         description: git-cliff configuration file.
         type: string
         default: cliff.toml
-      ci-ref:
-        description: The plugin-ci ref (branch, tag or commit) the scripts are fetched at.
-        type: string
-        default: main
 
 permissions: {}
 
@@ -39,13 +36,12 @@ jobs:
           persist-credentials: false
       - name: Fetch plugin-ci scripts
         env:
-          CI_REF: ${{ inputs.ci-ref }}
+          CI_REPO: ${{ job.workflow_repository || 'rjstone/plugin-ci' }}
+          CI_SHA: ${{ job.workflow_sha || 'main' }}
         run: |
-          case "$CI_REF" in
-            ''|-*|*..*|*[!A-Za-z0-9._/-]*) echo "::error::bad ci-ref"; exit 1 ;;
-          esac
+          echo "plugin-ci scripts: $CI_REPO at $CI_SHA"
           git init -q "$RUNNER_TEMP/plugin-ci"
-          git -C "$RUNNER_TEMP/plugin-ci" fetch -q --depth 1 https://github.com/rjstone/plugin-ci "$CI_REF"
+          git -C "$RUNNER_TEMP/plugin-ci" fetch -q --depth 1 "https://github.com/$CI_REPO" "$CI_SHA"
           git -C "$RUNNER_TEMP/plugin-ci" checkout -q FETCH_HEAD
       - name: Tag matches the manifest version
         env:

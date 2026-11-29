@@ -41,6 +41,10 @@ the `scripts/ci.sh` contract.
 - npm packages never run in a job that holds a write token: `check.yml` renders badges in
   `render-badges` (read-only) and pushes them from `push-badges`, which runs only git (no
   checkout, no plugin-ci scripts, no npm, npx or node).
+- The shared workflows fetch their scripts from `job.workflow_repository` at `job.workflow_sha`
+  (the workflow file's own repo and commit), falling back to this repo's `main` if a value is
+  empty; the step prints which it used. There is no ref input. `.github/actionlint.yaml`
+  ignores actionlint's complaint about those two properties until a release knows them.
 - The "Fetch plugin-ci scripts" step is copied into `check.yml` (the `check` and `render-badges`
   jobs) and `release.yml` (once) and must stay byte-identical; `tests/test-workflows.sh` checks
   it. Change all copies together.
@@ -53,7 +57,7 @@ the `scripts/ci.sh` contract.
 Callers use `@main`, so `main` must always work. Change scripts test-first (a failing
 `tests/test-*.sh` case, then the fix). Read the `self-test` run before you start and after every
 push to `main`; a red `main` breaks every plugin repo's CI. To try a risky change on a branch,
-call it from a plugin repo with `@<branch>` plus `ci-ref: <branch>` (see `README.md`).
+call it from a plugin repo with `@<branch>` (see `README.md`).
 
 ## Checks before committing
 

@@ -94,7 +94,6 @@ jobs:
 | `template-repo` | string | empty | `owner/repo` of the template the repo was made from; empty = no drift report (see "Template drift"). |
 | `repository` | string | empty | Repository to check out (empty = the caller's). Only this repo's self-test sets it. |
 | `ref` | string | empty | Ref to check out (empty = the caller's). Only this repo's self-test sets it. |
-| `ci-ref` | string | `main` | The plugin-ci ref (branch, tag or commit) the scripts are fetched at. |
 
 With `badges` on, a push to the default branch runs two more jobs after `check`, whatever its
 result:
@@ -132,7 +131,6 @@ shared files, so plugin repos carry no copy of either.
 |---|---|---|---|
 | `plugin-path` | string | `.` | Folder that holds `.claude-plugin/plugin.json`. |
 | `cliff-config` | string | `cliff.toml` | git-cliff configuration file. |
-| `ci-ref` | string | `main` | The plugin-ci ref the version guard is fetched at. |
 
 The caller's job must grant `contents: write`. A tag (without its `v`) that differs from
 `version` in the manifest fails the job.
@@ -178,16 +176,17 @@ passed nor failed:
 
 ## Trying a branch
 
-The called workflow cannot learn which ref it was called at, so it fetches this repo's scripts at
-the `ci-ref` input. To try a branch of plugin-ci from a plugin repo, set both:
+A called workflow fetches this repo's scripts from its own repository and commit
+(`job.workflow_repository` and `job.workflow_sha`), so the workflow and its scripts always come
+from the same commit. To try a branch of plugin-ci from a plugin repo, change only the ref:
 
 ```yaml
     uses: rjstone/plugin-ci/.github/workflows/check.yml@my-branch
-    with:
-      ci-ref: my-branch
 ```
 
-This repo's own `self-test.yml` does the same with the commit under test.
+This repo's own `self-test.yml` calls `./.github/workflows/check.yml`, so every push here tests
+the workflow and the scripts of that commit together. Those two context properties exist on
+GitHub.com, not on GitHub Enterprise Server.
 
 ## Running the tests locally
 

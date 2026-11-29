@@ -1,0 +1,7 @@
+# actionlint 1.7.12 does not know the job.workflow_* context properties yet (GitHub added them
+# after that release). The shared workflows use two of them to fetch their own scripts. Delete
+# this file when an actionlint release accepts them.
+paths:
+  .github/workflows/**/*.yml:
+    ignore:
+      - 'property "workflow_(repository|sha)" is not defined in object type'
