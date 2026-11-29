@@ -21,8 +21,8 @@
     },
     "opencode-dev": {
       "url": "https://github.com/rjstone/opencode-dev-plugin.git",
-      "tag": "v0.2.0",
-      "commit": "a7e2003645785dde2ee7341531954b18b328d4bc",
+      "tag": "v0.2.1",
+      "commit": "27c8f56191fcbfc1763ffb22bebf3f09f0eb7713",
       "override": false
     }
   }

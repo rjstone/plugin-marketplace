@@ -35,7 +35,7 @@
       "source": {
         "source": "url",
         "url": "https://github.com/rjstone/opencode-dev-plugin.git",
-        "sha": "a7e2003645785dde2ee7341531954b18b328d4bc"
+        "sha": "27c8f56191fcbfc1763ffb22bebf3f09f0eb7713"
       },
       "policy": {
         "installation": "AVAILABLE",
