@@ -1,13 +1,25 @@
-# Reusable release for a plugin repo: on a release tag (vX.Y.Z), check that the tag matches
-# "version" in <plugin-path>/.claude-plugin/plugin.json, build that release's notes with
-# git-cliff and publish a GitHub Release. A tag that differs from the manifest fails the job.
+# Reusable release for a plugin repo. One caller, three ways to release vX.Y.Z:
 #
-# Called with workflow_call (uses: rjstone/plugin-ci/.github/workflows/release.yml@main) from a
-# workflow triggered by the tag push. The caller's job must grant "contents: write".
+# 1. A release commit is pushed to the default branch (first line "chore(release): vX.Y.Z"):
+#    the workflow checks it (manifest version, changelog section, version above the newest tag),
+#    tags it and publishes. Nobody pushes a tag.
+# 2. A manual run (workflow_dispatch) with "bump" (patch, minor, major) or "version": the workflow
+#    runs the repo's scripts/release.sh X.Y.Z, pushes the result as the release commit, tags it,
+#    publishes, and starts check.yml on the new commit.
+# 3. A release tag is pushed by hand: the workflow checks that it matches the manifest and
+#    publishes.
 #
-# The version guard is fetched into $RUNNER_TEMP from this workflow's own repository and commit
-# (job.workflow_repository, job.workflow_sha).
-# Actions are pinned to commit SHAs (the version is in the comment).
+# Publishing is a GitHub Release with git-cliff's notes for that tag, then (when "client-id" is
+# given) a start of the marketplace's update workflow.
+#
+# Called with workflow_call (uses: rjstone/plugin-ci/.github/workflows/release.yml@main). The
+# caller's job grants "contents: write" and "actions: write", and limits push runs to tags and
+# release commits with an "if:" (see README.md).
+#
+# Third-party code (the repo's release script, npm tools) runs only in "plan", under a read-only
+# token; "push" holds the write token and runs only git. The scripts are fetched into
+# $RUNNER_TEMP from this workflow's own repository and commit (job.workflow_repository,
+# job.workflow_sha). Actions are pinned to commit SHAs (the version is in the comment).
 name: release
 on:
   workflow_call:
@@ -20,20 +32,53 @@ on:
         description: git-cliff configuration file.
         type: string
         default: cliff.toml
+      bump:
+        description: "Manual run: patch, minor or major (empty = patch)."
+        type: string
+        default: ''
+      version:
+        description: "Manual run: the version to release (X.Y.Z); wins over bump."
+        type: string
+        default: ''
+      client-id:
+        description: Client ID of the GitHub App installed on the marketplace repo (empty = do not notify).
+        type: string
+        default: ''
+      marketplace-owner:
+        description: Owner of the marketplace repo
+        type: string
+        default: rjstone
+      marketplace-repo:
+        description: Name of the marketplace repo
+        type: string
+        default: plugin-marketplace
+    secrets:
+      private-key:
+        description: A private key (.pem) generated for the GitHub App (needed with client-id)
+        required: false
 
 permissions: {}
 
 jobs:
-  release:
+  # Decides the path and the version. On a manual run it also runs the repo's scripts/release.sh
+  # and hands the resulting changes to "push" as a patch.
+  plan:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
       - name: Fetch plugin-ci scripts
         env:
           CI_REPO: ${{ job.workflow_repository || 'rjstone/plugin-ci' }}
@@ -43,11 +88,119 @@ jobs:
           git init -q "$RUNNER_TEMP/plugin-ci"
           git -C "$RUNNER_TEMP/plugin-ci" fetch -q --depth 1 "https://github.com/$CI_REPO" "$CI_SHA"
           git -C "$RUNNER_TEMP/plugin-ci" checkout -q FETCH_HEAD
-      - name: Tag matches the manifest version
+      - name: Plan the release
+        id: plan
         env:
-          TAG: ${{ github.ref_name }}
-          PLUGIN_PATH: ${{ inputs.plugin-path }}
-        run: bash "$RUNNER_TEMP/plugin-ci/scripts/version-guard.sh" "$TAG" "$PLUGIN_PATH/.claude-plugin/plugin.json"
+          EVENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          HEAD_MESSAGE: ${{ github.event.head_commit.message }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_BUMP: ${{ inputs.bump }}
+          MANIFEST: ${{ inputs.plugin-path }}/.claude-plugin/plugin.json
+        run: bash "$RUNNER_TEMP/plugin-ci/scripts/release-plan.sh"
+      - name: Prepare the release commit
+        if: ${{ steps.plan.outputs.mode == 'dispatch' }}
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          MANIFEST: ${{ inputs.plugin-path }}/.claude-plugin/plugin.json
+        run: bash "$RUNNER_TEMP/plugin-ci/scripts/release-prepare.sh" "$VERSION" "$MANIFEST" "$RUNNER_TEMP/release/release.patch"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ steps.plan.outputs.mode == 'dispatch' }}
+        with:
+          name: plugin-ci-release
+          path: ${{ runner.temp }}/release/release.patch
+          if-no-files-found: error
+          retention-days: 1
+
+  # Holds the write token and runs only git: no checkout action, no plugin-ci scripts, no npm or
+  # node. On a manual run it commits the patch on top of the commit the run started from and
+  # pushes it (the push fails if the branch moved meanwhile). Then it pushes the tag.
+  push:
+    needs: plan
+    if: ${{ needs.plan.outputs.mode == 'commit' || needs.plan.outputs.mode == 'dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: release-${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ needs.plan.outputs.mode == 'dispatch' }}
+        with:
+          name: plugin-ci-release
+          path: ${{ runner.temp }}/release
+      - name: Commit (manual run) and tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::not a release tag: $TAG"; exit 1
+          fi
+          url="https://x-access-token:$GH_TOKEN@github.com/$REPO.git"
+          work="$RUNNER_TEMP/release-repo"
+          git init -q "$work"
+          cd "$work"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch -q --depth 1 "$url" "$SHA"
+          git checkout -q --detach FETCH_HEAD
+          if [ "$MODE" = dispatch ]; then
+            patch="$RUNNER_TEMP/release/release.patch"
+            if [ ! -s "$patch" ] || [ -L "$patch" ]; then
+              echo "::error::no release patch in the artifact"; exit 1
+            fi
+            git apply --index "$patch"
+            if git diff --cached --name-only | grep -q '^\.github/'; then
+              echo "::error::the release patch changes files under .github/"; exit 1
+            fi
+            git commit -q -m "chore(release): $TAG"
+            git push -q "$url" "HEAD:refs/heads/$DEFAULT_BRANCH"
+            echo "pushed the release commit $(git rev-parse HEAD) to $DEFAULT_BRANCH"
+          fi
+          git push -q "$url" "HEAD:refs/tags/$TAG"
+          echo "tagged $(git rev-parse HEAD) as $TAG"
+
+  # The release commit of a manual run was pushed with GITHUB_TOKEN, which starts no workflows,
+  # so check.yml (and its badges) would never run on it. A workflow_dispatch is the exception.
+  start-check:
+    needs: [plan, push]
+    if: ${{ needs.plan.outputs.mode == 'dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start check.yml on the release commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if ! gh api -X POST "repos/$REPO/actions/workflows/check.yml/dispatches" -f "ref=$DEFAULT_BRANCH"; then
+            echo "::warning::could not start check.yml (does it have a workflow_dispatch trigger?); the release itself is not affected"
+          fi
+
+  publish:
+    needs: [plan, push]
+    if: ${{ always() && needs.plan.result == 'success' && needs.plan.outputs.mode != 'none' && (needs.push.result == 'success' || needs.push.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.plan.outputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
       - name: Release notes
         uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
         with:
@@ -58,4 +211,19 @@ jobs:
       - name: Publish the release
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
+          tag_name: ${{ needs.plan.outputs.tag }}
           body_path: RELEASE_NOTES.md
+
+  notify:
+    needs: [plan, publish]
+    if: ${{ always() && needs.publish.result == 'success' && inputs.client-id != '' }}
+    permissions:
+      contents: read
+    uses: rjstone/plugin-ci/.github/workflows/notify-marketplace.yml@main
+    with:
+      tag: ${{ needs.plan.outputs.tag }}
+      client-id: ${{ inputs.client-id }}
+      marketplace-owner: ${{ inputs.marketplace-owner }}
+      marketplace-repo: ${{ inputs.marketplace-repo }}
+    secrets:
+      private-key: ${{ secrets.private-key }}

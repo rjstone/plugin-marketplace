@@ -1,11 +1,12 @@
 # Reusable notify step for a plugin repo: starts the marketplace's update workflow
 # (rjstone/plugin-marketplace by default) so a new release is listed within minutes instead of
-# at the marketplace's next daily run. The tag is the pushed tag, else the "tag" input, else the
+# at the marketplace's next daily run. The tag is the "tag" input, else the pushed tag, else the
 # repo's latest release tag; only a plain release tag (vX.Y.Z or X.Y.Z) is sent. It checks out
 # nothing and runs no repo code.
 #
-# Called with workflow_call (uses: rjstone/plugin-ci/.github/workflows/notify-marketplace.yml@main)
-# from a workflow triggered by a tag push or workflow_dispatch. The caller grants
+# release.yml calls it after publishing. A plugin repo can also call it by hand
+# (uses: rjstone/plugin-ci/.github/workflows/notify-marketplace.yml@main, from a workflow_dispatch
+# workflow) to report a tag again. The caller grants
 # "contents: read" and passes the GitHub App's Client ID ("client-id") and its private key
 # (secret "private-key"). The App needs only "Actions: Read and write" and is installed on the
 # marketplace repo.
@@ -52,10 +53,10 @@ jobs:
           INPUT_TAG: ${{ inputs.tag }}
           REPO: ${{ github.repository }}
         run: |
-          if [ "$EVENT" = push ]; then
-            tag="$REF_NAME"
-          elif [ -n "$INPUT_TAG" ]; then
+          if [ -n "$INPUT_TAG" ]; then
             tag="$INPUT_TAG"
+          elif [ "$EVENT" = push ]; then
+            tag="$REF_NAME"
           else
             tag=$(gh api "repos/$REPO/tags" --paginate --jq '.[].name' \
               | grep -E '^v?[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)

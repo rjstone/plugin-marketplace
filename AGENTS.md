@@ -13,10 +13,10 @@ the `scripts/ci.sh` contract.
 
 | Path | What it is |
 |---|---|
-| `.github/workflows/check.yml`, `badges.yml`, `release.yml`, `notify-marketplace.yml` | the reusable workflows (`workflow_call`); `check.yml` calls `badges.yml` |
+| `.github/workflows/check.yml`, `badges.yml`, `release.yml`, `notify-marketplace.yml` | the reusable workflows (`workflow_call`); `check.yml` calls `badges.yml`, `release.yml` calls `notify-marketplace.yml` |
 | `.github/workflows/self-test.yml` | this repo's own CI |
 | `actions/validate/` | composite action and `validate.sh`: `claude plugin validate` at the version pinned in its `package.json` |
-| `scripts/` | `count-tests.sh`, `badge-spec.sh`, `badges.sh`, `version-guard.sh`, `run-template-drift.sh`; `badges/` holds the npm project that locks badge-maker, `render-logo.cjs` and `logos/` (Simple Icons SVGs a badge line can name) |
+| `scripts/` | `count-tests.sh`, `badge-spec.sh`, `badges.sh`, `release-plan.sh`, `release-prepare.sh`, `run-template-drift.sh`; `badges/` holds the npm project that locks badge-maker, `render-logo.cjs` and `logos/` (Simple Icons SVGs a badge line can name) |
 | `tests/` | `test-*.sh` (source `tests/lib.sh`), `run.sh`, fixture logs and a fixture plugin |
 
 ## Rules
@@ -41,6 +41,8 @@ the `scripts/ci.sh` contract.
 - npm packages never run in a job that holds a write token: `badges.yml` renders badges in
   `render-badges` (read-only) and pushes them from `push-badges`, which runs only git (no
   checkout, no plugin-ci scripts, no npm, npx or node).
+  `release.yml` follows the same split: `plan` runs the repo's `scripts/release.sh` and npm tools
+  under a read-only token and hands over a patch; `push` holds the write token and runs only git.
 - The shared workflows fetch their scripts from `job.workflow_repository` at `job.workflow_sha`
   (the workflow file's own repo and commit), falling back to this repo's `main` if a value is
   empty; the step prints which it used. There is no ref input. `.github/actionlint.yaml`
