@@ -478,6 +478,10 @@ Without this, new releases are picked up by the daily run.
    plugin listed in another marketplace sets the `marketplace-owner` and `marketplace-repo`
    inputs. It can also be run by hand (Actions > notify-marketplace > Run workflow) for a
    tag pushed before it was added.
+   A plugin repo that calls `plugin-ci`'s `release.yml` doesn't need this file's tag trigger:
+   that workflow notifies the marketplace itself after it publishes (pass it `client-id` and the
+   `private-key` secret), and the tags it pushes start no other workflow. Such a repo keeps
+   `notify-marketplace.yml` with `workflow_dispatch` only.
 
 ## Adding a plugin
 
