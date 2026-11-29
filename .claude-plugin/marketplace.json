@@ -33,8 +33,8 @@
       "source": {
         "source": "github",
         "repo": "rjstone/docshelf-plugin",
-        "ref": "v0.2.0",
-        "sha": "70147218c75f2e878a4e6a9e0291279563bcad5e"
+        "ref": "v0.2.1",
+        "sha": "016cee5eec7f86719eece7419b69d1295a62fa33"
       },
       "description": "Offline, version-pinned documentation for coding agents: search and read DevDocs documentation and Dash/Zeal docsets with your own notes (CLI or MCP server), and build trimmed docvols from Sphinx, Doxygen and llms.txt sites."
     },

@@ -9,8 +9,8 @@
     },
     "docshelf": {
       "url": "https://github.com/rjstone/docshelf-plugin.git",
-      "tag": "v0.2.0",
-      "commit": "70147218c75f2e878a4e6a9e0291279563bcad5e",
+      "tag": "v0.2.1",
+      "commit": "016cee5eec7f86719eece7419b69d1295a62fa33",
       "override": false
     },
     "github-ninja": {

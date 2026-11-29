@@ -22,7 +22,7 @@
       "source": {
         "source": "url",
         "url": "https://github.com/rjstone/docshelf-plugin.git",
-        "sha": "70147218c75f2e878a4e6a9e0291279563bcad5e"
+        "sha": "016cee5eec7f86719eece7419b69d1295a62fa33"
       },
       "policy": {
         "installation": "AVAILABLE",
