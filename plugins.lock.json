@@ -15,8 +15,8 @@
     },
     "github-ninja": {
       "url": "https://github.com/rjstone/github-ninja-plugin.git",
-      "tag": "v0.4.0",
-      "commit": "718a9d3ea7d729f957abbd8d238014c92e2df31a",
+      "tag": "v0.4.1",
+      "commit": "a726507688c1f5479d483f140ea86522eee577c1",
       "override": false
     },
     "opencode-dev": {

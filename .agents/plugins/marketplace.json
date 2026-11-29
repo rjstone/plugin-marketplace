@@ -9,7 +9,7 @@
       "source": {
         "source": "url",
         "url": "https://github.com/rjstone/github-ninja-plugin.git",
-        "sha": "718a9d3ea7d729f957abbd8d238014c92e2df31a"
+        "sha": "a726507688c1f5479d483f140ea86522eee577c1"
       },
       "policy": {
         "installation": "AVAILABLE",
