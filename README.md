@@ -14,10 +14,12 @@ Add the marketplace once (Claude Code, for example, at the prompt of a terminal 
 
 Then the following plugins become available for installation:
 
-<!— PLUGIN_TABLE_START Automatically generated: do not edit between these comments. —>
+<?start name=“plugin_table” comment=“Automatically generated: do not edit between these tags.” ?>
+
 | Plugin | Harness | What it does | Install |
 | --- | --- | --- | --- |
-<!— PLUGIN_TABLE_END —>
+
+<?end name=“plugin_table” comment=“End auto-generated section. Can edit below.” ?>
 
 ## CI Structure
 
