@@ -128,3 +128,16 @@ test('cursor off: no vendor/ copy and no Cursor catalog; turning it off cleans b
   assert.equal(existsSync(path.join(was, 'vendor/a')), false);
   assert.equal(existsSync(path.join(was, '.cursor-plugin/marketplace.json')), false);
 });
+
+test('end-to-end: update fills the README plugin table and keeps the rest', async () => {
+  const repo = await makeFixtureRepo(['v1.0.0'], CURSOR);
+  const root = await makeRoot(gitPlugin('a', repo.url), 'm', false);
+  const before = 'head\n<?start name="plugin_table" ?>\nold\n<?end name="plugin_table" ?>\ntail\n';
+  await writeFile(path.join(root, 'README.md'), before);
+  assert.equal(await runUpdate({ root }), 0);
+  const after = await readFile(path.join(root, 'README.md'), 'utf8');
+  assert.ok(after.startsWith('head\n<?start name="plugin_table" ?>\n\n| Plugin |'));
+  assert.ok(after.endsWith('\n\n<?end name="plugin_table" ?>\ntail\n'));
+  assert.match(after, /`\/plugin install a@m`<br>`?Copilot CLI/);
+  assert.doesNotMatch(after, /old/);
+});

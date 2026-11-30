@@ -11,7 +11,7 @@ import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { buildOutputs, checkConsistency, loadConfig, REPO_ROOT, validateConfig, writeOutputs } from './build.ts';
+import { buildOutputs, checkConsistency, loadConfig, readReadme, REPO_ROOT, validateConfig, writeOutputs } from './build.ts';
 import { LOCK_FILE, readLock, resolveLock, serializeLock } from './lock.ts';
 import type { FetchTags } from './lock.ts';
 import { lsRemoteTags } from './lsremote.ts';
@@ -43,7 +43,7 @@ export async function runUpdate(opts: UpdateOptions): Promise<number> {
   if (!existsSync(lockFile) || (await readFile(lockFile, 'utf8')) !== lockText) await writeFile(lockFile, lockText);
 
   const vendored = await syncVendor(cfg, resolved.lock, root, opts.fetchSnapshot ?? gitFetchSnapshot);
-  for (const line of await writeOutputs(root, buildOutputs(cfg, resolved.lock, await vendorReady(cfg, resolved.lock, root)))) console.log(line);
+  for (const line of await writeOutputs(root, buildOutputs(cfg, resolved.lock, await vendorReady(cfg, resolved.lock, root), await readReadme(root)))) console.log(line);
   const consistency = await checkConsistency(cfg, resolved.lock, root);
 
   const changes = [...resolved.changes, ...vendored.changes];

@@ -1,6 +1,6 @@
 // Generates every harness catalog from marketplace.config.ts and plugins.lock.json.
 //
-//   node scripts/build.ts            write the generated files
+//   node scripts/build.ts            write the generated files (and the README plugin table)
 //   node scripts/build.ts --check    fail if anything generated is stale or inconsistent (CI)
 //   --root <dir>                     repo root holding config, lock, vendor/ and outputs
 //   --config <file>                  config file (default: <root>/marketplace.config.ts)
@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { LOCK_FILE, pluginGitUrl, readLock } from './lock.ts';
 import type { LockEntry, LockFile } from './lock.ts';
+import { pluginTable, README_FILE, spliceReadme } from './readme.ts';
 import { isVendored, readStamp, stampMatches, VENDOR_DIR, vendorReady } from './vendor.ts';
 import type { MarketplaceConfig, PluginDef, PluginSource } from './types.ts';
 
@@ -112,7 +113,7 @@ function codexSource(s: PluginSource, e: LockEntry | undefined): unknown {
   return { source: 'url', url, ...sha };
 }
 
-function piSource(p: PluginDef, e: LockEntry | undefined): string | null {
+export function piSource(p: PluginDef, e: LockEntry | undefined): string | null {
   if (p.pi !== true && p.pi?.source) return p.pi.source;
   const s = p.source;
   if (s.type === 'npm') return `npm:${s.package}${s.version ? `@${s.version}` : ''}`;
@@ -125,7 +126,7 @@ function piSource(p: PluginDef, e: LockEntry | undefined): string | null {
 
 // ---------- catalog builders ----------
 
-function included(p: PluginDef, t: 'claude' | 'codex' | 'cursor'): boolean {
+export function included(p: PluginDef, t: 'claude' | 'codex' | 'cursor'): boolean {
   return !p.exclude?.includes(t);
 }
 
@@ -139,7 +140,7 @@ function entryMatchesSource(p: PluginDef, e: LockEntry): boolean {
  * A plugin is listable when it is not git-sourced, or its lock entry has a commit resolved for
  * this exact source. An entry that later failed to update stays listed at its previous release.
  */
-function lockFor(p: PluginDef, lock: LockFile): { listable: boolean; entry?: LockEntry } {
+export function lockFor(p: PluginDef, lock: LockFile): { listable: boolean; entry?: LockEntry } {
   if (!pluginGitUrl(p)) return { listable: true };
   const entry = lock.plugins[p.name];
   return { listable: !!entry?.commit && entryMatchesSource(p, entry), entry };
@@ -157,8 +158,9 @@ function header(cfg: MarketplaceConfig): Json {
  * Every generated file, by path relative to the repo root. A `null` value means the file must
  * not exist (its harness is turned off), so writing deletes it and --check flags it.
  * `ready`: vendored plugins whose vendor/ copy matches the lock (see vendorReady); others are left out of Cursor.
+ * `readme`: the current README.md; when given, its plugin_table section is regenerated (throws on bad markers).
  */
-export function buildOutputs(cfg: MarketplaceConfig, lock: LockFile, ready: Set<string> = new Set()): Map<string, string | null> {
+export function buildOutputs(cfg: MarketplaceConfig, lock: LockFile, ready: Set<string> = new Set(), readme?: string): Map<string, string | null> {
   const out = new Map<string, string | null>();
   const listable = cfg.plugins
     .map((p) => ({ p, ...lockFor(p, lock) }))
@@ -215,7 +217,15 @@ export function buildOutputs(cfg: MarketplaceConfig, lock: LockFile, ready: Set<
   const pi = listable.filter(({ p }) => p.pi).map(({ p, entry }) => piSource(p, entry)).filter((s): s is string => s !== null);
   out.set('pi/packages.json', json({ packages: pi }));
 
+  if (readme !== undefined) out.set(README_FILE, spliceReadme(readme, pluginTable(cfg, lock)));
+
   return out;
+}
+
+/** The current README.md, or undefined when the repo has none (then no table is generated). */
+export async function readReadme(root: string): Promise<string | undefined> {
+  const file = path.join(root, README_FILE);
+  return existsSync(file) ? readFile(file, 'utf8') : undefined;
 }
 
 // ---------- lock / vendor consistency ----------
@@ -307,7 +317,14 @@ async function main(): Promise<void> {
   }
 
   const lock = await readLock(root);
-  const outputs = buildOutputs(cfg, lock, await vendorReady(cfg, lock, root));
+  const readme = await readReadme(root);
+  let outputs: Map<string, string | null>;
+  try {
+    outputs = buildOutputs(cfg, lock, await vendorReady(cfg, lock, root), readme);
+  } catch (err) {
+    console.error(`error: ${(err as Error).message}`);
+    process.exit(1);
+  }
   const consistency = await checkConsistency(cfg, lock, root);
   for (const w of consistency.warnings) console.warn(`warning: ${w}`);
 

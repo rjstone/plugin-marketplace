@@ -48,6 +48,7 @@ generator (see "Generator" below).
 | `scripts/update.ts` | the update job: resolves release tags, syncs `vendor/`, runs the generator |
 | `scripts/publish.ts` | commits and pushes the update job's result. If `main` moved during the run, it resets, re-runs the update and retries, up to 3 times |
 | `scripts/build.ts`, `scripts/types.ts` | the generator and the config types |
+| `scripts/readme.ts` | builds the README plugin table and splices it between the `plugin_table` markers |
 | `scripts/semver.ts`, `lsremote.ts`, `lock.ts`, `vendor.ts` | modules used by the update job and the generator |
 | `tests/` | `node:test` suites; they use throwaway local git repos, with no network |
 | `.claude-plugin/marketplace.json` | generated: Claude Code and the readers above |
@@ -55,6 +56,7 @@ generator (see "Generator" below).
 | `.cursor-plugin/marketplace.json` | generated: Cursor (only plugins in this repo). **Off**: not generated while Cursor is deferred |
 | `opencode/opencode.jsonc` | generated: opencode config snippet, not a catalog (see below) |
 | `pi/packages.json` | generated: Pi `packages` snippet, not a catalog (see below) |
+| `README.md` | hand-written, **except** the lines between the `<?start name="plugin_table" ...?>` and `<?end name="plugin_table" ...?>` markers, which the generator fills (see "README plugin table") |
 | `scripts/ci.sh` | this repo's own checks (`npm test`, `build.ts --check`, `npm run typecheck`); CI and local runs use it |
 | `.github/workflows/check.yml` | CI: a thin caller of the reusable `check` workflow in `rjstone/plugin-ci` (runs `scripts/ci.sh`, then `claude plugin validate`; no directory profile, no badges) |
 | `.github/workflows/update.yml` | the update job: runs on plugin releases, daily, on config changes, or by hand |
@@ -418,6 +420,21 @@ How a config `source` maps into each catalog. "Lock" means that plugin's entry i
   - `..` or absolute paths
   - missing local folders
   - `vendor: true` on a non-git source
+
+### README plugin table
+
+`build.ts` (and so `npm run update` and `--check`) regenerates the lines between README.md's
+`plugin_table` marker lines; the marker lines and everything outside them are never touched, so
+the per-harness "add the marketplace" commands above the table are kept by hand. Markers use
+straight ASCII quotes; a missing, duplicate or out-of-order marker is an error.
+
+- One row per plugin listed in at least one catalog (unresolved plugins are left out).
+- **Plugin:** the name linked to its source repo (the subfolder at the locked tag for
+  `path` sources), with the locked tag inline.
+- **Install:** one line per harness the plugin supports: Claude Code and Copilot CLI (both read
+  the Claude catalog), Codex (unless excluded; picked in `/plugins`, as Codex has no per-plugin
+  install command), Pi (when `pi` is set), opencode (when `opencode` is set).
+- Copilot CLI install lines are from its docs and not yet tested in a real install.
 
 ## Releases and updates
 
