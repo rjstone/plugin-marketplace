@@ -1,25 +1,28 @@
 # Welcome to the Multi-Agent Plugin Marketplace
 
-For coding agent plugin “marketplace” metadata for all of my plugins. One-stop shop
-for all supported coding harnesses. The actual plugins aren’t stored here; this is
-for the centralized metadata for software that uses the “marketplace” paradigm.
+For coding agent plugin "marketplace" metadata for all of my plugins. One-stop shop
+for all supported coding harnesses. The actual plugins aren't stored here; this is
+for the centralized metadata for software that uses the "marketplace" paradigm.
 
 ## Plugins
 
-Add the marketplace once (Claude Code, for example, at the prompt of a terminal session):
+Add the marketplace once, in each harness you use:
 
-```
-/plugin marketplace add rjstone/plugin-marketplace
-```
+| Harness | Add the marketplace |
+| --- | --- |
+| Claude Code | `/plugin marketplace add rjstone/plugin-marketplace` |
+| GitHub Copilot CLI | `copilot plugin marketplace add rjstone/plugin-marketplace` |
+| OpenAI Codex | `codex plugin marketplace add rjstone/plugin-marketplace` |
+| Pi | no marketplace: install each plugin with the `pi install` line below |
 
 Then the following plugins become available for installation:
 
-<?start name=“plugin_table” comment=“Automatically generated: do not edit between these tags.” ?>
+<?start name="plugin_table" comment="Automatically generated: do not edit between these tags." ?>
 
 | Plugin | Harness | What it does | Install |
 | --- | --- | --- | --- |
 
-<?end name=“plugin_table” comment=“End auto-generated section. Can edit below.” ?>
+<?end name="plugin_table" comment="End auto-generated section. Can edit below." ?>
 
 ## CI Structure
 
