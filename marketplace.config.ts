@@ -20,7 +20,7 @@ export default defineMarketplace({
       name: 'custom-compaction',
       description:
         "Replaces Claude Code's built-in compaction with a configurable summarizer (the session's model or any OpenAI/Anthropic-format endpoint).",
-      source: { type: 'github', repo: 'rjstone/custom-compaction-plugin', path: 'claude-code/custom-compaction' },
+      source: { type: 'github', repo: 'rjstone/custom-compaction-plugin' },
       // A Claude Code mod (function-hook plugin): Codex can't run it.
       exclude: ['codex'],
     },

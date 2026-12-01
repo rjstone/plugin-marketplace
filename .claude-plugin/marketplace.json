@@ -10,9 +10,8 @@
     {
       "name": "custom-compaction",
       "source": {
-        "source": "git-subdir",
-        "url": "https://github.com/rjstone/custom-compaction-plugin.git",
-        "path": "claude-code/custom-compaction",
+        "source": "github",
+        "repo": "rjstone/custom-compaction-plugin",
         "ref": "v0.8.2",
         "sha": "c2f01ded5afd22aeda77e6605c37466fb473aafd"
       },
