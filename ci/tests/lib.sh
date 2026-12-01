@@ -2,6 +2,10 @@
 # Test helpers, sourced by every tests/test-*.sh.
 # Provides: TMP (fresh temp dir, removed on exit), check NAME EXPECTED ACTUAL, finish.
 
+# Repo root: the parent of ci/ (tests run with ci/ as the working directory).
+# shellcheck disable=SC2034
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+
 PASS=0
 FAIL=0
 TMP="$(mktemp -d)"

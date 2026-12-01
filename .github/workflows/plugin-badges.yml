@@ -2,13 +2,13 @@
 # orphan branch "badges" of the calling repository
 # (https://raw.githubusercontent.com/<owner>/<repo>/badges/<name>.svg).
 #
-# Called with workflow_call (uses: rjstone/plugin-ci/.github/workflows/badges.yml@main), from
+# Called with workflow_call (uses: rjstone/plugin-marketplace/.github/workflows/plugin-badges.yml@main), from
 # check.yml here and from repos that run their own test workflow. The caller decides when: call
 # it only for pushes (or scheduled runs) on the default branch, never for pull requests, and
 # grant the calling job "contents: write".
 #
 # "render-badges" renders with a read-only token (badge-maker, installed from the lockfile in
-# scripts/badges) and uploads the SVG files as an artifact. "push-badges" downloads them, checks
+# ci/scripts/badges) and uploads the SVG files as an artifact. "push-badges" downloads them, checks
 # them and pushes them. Only push-badges has the write token, and it runs no third-party code:
 # no checkout, no plugin-ci scripts, no npm or node, only git.
 # Actions are pinned to commit SHAs (the version is in the comment).
@@ -17,7 +17,7 @@ on:
   workflow_call:
     inputs:
       spec:
-        description: Badge lines, one per line, name|label|message|color with an optional |logo (see scripts/badges.sh).
+        description: Badge lines, one per line, name|label|message|color with an optional |logo (see ci/scripts/badges.sh).
         type: string
         required: true
       keep-others:
@@ -29,7 +29,7 @@ permissions: {}
 
 jobs:
   # Renders the badges with badge-maker (third-party npm code, installed from the lockfile in
-  # scripts/badges) under a read-only token, and hands the SVG files to push-badges as an artifact.
+  # ci/scripts/badges) under a read-only token, and hands the SVG files to push-badges as an artifact.
   render-badges:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -41,7 +41,7 @@ jobs:
           node-version: 22
       - name: Fetch plugin-ci scripts
         env:
-          CI_REPO: ${{ job.workflow_repository || 'rjstone/plugin-ci' }}
+          CI_REPO: ${{ job.workflow_repository || 'rjstone/plugin-marketplace' }}
           CI_SHA: ${{ job.workflow_sha || 'main' }}
         run: |
           echo "plugin-ci scripts: $CI_REPO at $CI_SHA"
@@ -53,7 +53,7 @@ jobs:
           SPEC: ${{ inputs.spec }}
         run: |
           printf '%s\n' "$SPEC" > "$RUNNER_TEMP/badges.txt"
-          bash "$RUNNER_TEMP/plugin-ci/scripts/badges.sh" "$RUNNER_TEMP/badges.txt" "$RUNNER_TEMP/badges"
+          bash "$RUNNER_TEMP/plugin-ci/ci/scripts/badges.sh" "$RUNNER_TEMP/badges.txt" "$RUNNER_TEMP/badges"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: plugin-ci-badges

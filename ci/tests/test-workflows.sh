@@ -17,7 +17,7 @@ step_bodies() {
 
 mkdir -p "$TMP/steps"
 count=0
-for f in .github/workflows/check.yml .github/workflows/badges.yml .github/workflows/release.yml; do
+for f in "$ROOT"/.github/workflows/plugin-check.yml "$ROOT"/.github/workflows/plugin-badges.yml "$ROOT"/.github/workflows/plugin-release.yml; do
   step_bodies "$f" "$TMP/steps/$(basename "$f")"
 done
 for s in "$TMP"/steps/*.*.[0-9]*; do
@@ -33,5 +33,29 @@ for s in "$TMP"/steps/*.*.[0-9]*; do
 done
 # A step body must hold the fetch itself, not be empty.
 check "step body has the fetch command" 1 "$(grep -c 'fetch -q --depth 1' "$first")"
+
+# Every shared-workflow or validate-action reference in the plugin-*.yml files uses one
+# repo and ref, and they equal the fallbacks of the "Fetch plugin-ci scripts" step.
+wf="$ROOT/.github/workflows"
+refs="$(grep -hoE 'uses: *[^ ]+/(\.github/workflows/plugin-[a-z-]+\.yml|ci/actions/validate)@[A-Za-z0-9_/-]+' "$wf"/plugin-*.yml \
+  | sed -E 's/^uses: *//; s#/(\.github/workflows/|ci/actions/).*@# @#' | sort -u || true)"
+check "shared uses: lines name one repo and ref" 1 "$(printf '%s\n' "$refs" | grep -c .)"
+uses_repo="${refs% *}"
+uses_ref="${refs#* @}"
+fb_repos="$(grep -hoE "job\.workflow_repository \|\| '[^']+'" "$wf"/plugin-*.yml | sed -E "s/.*'([^']+)'/\1/" | sort -u || true)"
+fb_refs="$(grep -hoE "job\.workflow_sha \|\| '[^']+'" "$wf"/plugin-*.yml | sed -E "s/.*'([^']+)'/\1/" | sort -u || true)"
+check "workflow_repository fallback equals the uses: repo" "$uses_repo" "$fb_repos"
+check "workflow_sha fallback equals the uses: ref" "$uses_ref" "$fb_refs"
+check "no uses: names the validate action or a shared workflow without ci/ or plugin- paths" 0 \
+  "$(grep -hE 'uses: *rjstone/' "$wf"/plugin-*.yml | grep -vcE '/\.github/workflows/plugin-[a-z-]+\.yml@|/ci/actions/validate@' || true)"
+
+# The old repo name appears nowhere (README.md and AGENTS.md of ci/ are rewritten later).
+old="$(grep -rIl 'rjstone/plugin''-ci' "$wf"/plugin-*.yml "$wf"/ci-self-test.yml "$ROOT/ci" \
+  | grep -vE '/ci/(README|AGENTS)\.md$' || true)"
+check "the old repo name is gone" "" "$old"
+
+# Scripts are fetched into the temp dir and run from its ci/scripts folder.
+check "no run: uses the old scripts path" 0 \
+  "$(cat "$wf"/plugin-*.yml | grep -cE 'plugin-ci/(scripts|actions)/' || true)"
 
 finish

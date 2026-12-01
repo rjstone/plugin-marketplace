@@ -5,7 +5,7 @@
 # nothing and runs no repo code.
 #
 # release.yml calls it after publishing. A plugin repo can also call it by hand
-# (uses: rjstone/plugin-ci/.github/workflows/notify-marketplace.yml@main, from a workflow_dispatch
+# (uses: rjstone/plugin-marketplace/.github/workflows/plugin-notify-marketplace.yml@main, from a workflow_dispatch
 # workflow) to report a tag again. The caller grants
 # "contents: read" and passes the GitHub App's Client ID ("client-id") and its private key
 # (secret "private-key"). The App needs only "Actions: Read and write" and is installed on the

@@ -3,7 +3,7 @@
 # default branch it then calls badges.yml, which renders the README badges and publishes them
 # as the single commit of the orphan branch "badges".
 #
-# Called with workflow_call (uses: rjstone/plugin-ci/.github/workflows/check.yml@main). The
+# Called with workflow_call (uses: rjstone/plugin-marketplace/.github/workflows/plugin-check.yml@main). The
 # caller's job must grant "contents: write" (for badges.yml's push job; every other job lowers
 # its own token to read).
 #
@@ -40,11 +40,11 @@ on:
         type: string
         default: ''
       repository:
-        description: Repository to check out (empty = the caller's). Only plugin-ci's self-test sets it.
+        description: Repository to check out (empty = the caller's). Only the self-test sets it.
         type: string
         default: ''
       ref:
-        description: Ref to check out (empty = the caller's). Only plugin-ci's self-test sets it.
+        description: Ref to check out (empty = the caller's). Only the self-test sets it.
         type: string
         default: ''
 
@@ -70,7 +70,7 @@ jobs:
           node-version: 22
       - name: Fetch plugin-ci scripts
         env:
-          CI_REPO: ${{ job.workflow_repository || 'rjstone/plugin-ci' }}
+          CI_REPO: ${{ job.workflow_repository || 'rjstone/plugin-marketplace' }}
           CI_SHA: ${{ job.workflow_sha || 'main' }}
         run: |
           echo "plugin-ci scripts: $CI_REPO at $CI_SHA"
@@ -96,7 +96,7 @@ jobs:
           PLUGIN_TESTS: ${{ inputs.plugin-tests }}
         run: |
           set -o pipefail
-          bash "$RUNNER_TEMP/plugin-ci/actions/validate/validate.sh" 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
+          bash "$RUNNER_TEMP/plugin-ci/ci/actions/validate/validate.sh" 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
       # Runs the template's own drift script, fetched from its "maintenance" branch. In a plugin
       # repo this only warns; in the template itself it fails when the list of shared files
       # names a path the template no longer has.
@@ -104,12 +104,12 @@ jobs:
         if: ${{ !cancelled() && inputs.template-repo != '' }}
         env:
           TEMPLATE_REPO: ${{ inputs.template-repo }}
-        run: bash "$RUNNER_TEMP/plugin-ci/scripts/run-template-drift.sh"
+        run: bash "$RUNNER_TEMP/plugin-ci/ci/scripts/run-template-drift.sh"
       - name: Count tests
         id: counts
         if: always()
         run: |
-          bash "$RUNNER_TEMP/plugin-ci/scripts/count-tests.sh" "$RUNNER_TEMP/ci.log" >> "$GITHUB_OUTPUT"
+          bash "$RUNNER_TEMP/plugin-ci/ci/scripts/count-tests.sh" "$RUNNER_TEMP/ci.log" >> "$GITHUB_OUTPUT"
           extra=""
           if [ -f "$RUNNER_TEMP/extra-badges.txt" ]; then
             extra=$(head -n 20 "$RUNNER_TEMP/extra-badges.txt")
@@ -136,17 +136,17 @@ jobs:
           {
             echo "spec<<$delim"
             PLUGIN_JSON="$PLUGIN_PATH/.claude-plugin/plugin.json" \
-              bash "$RUNNER_TEMP/plugin-ci/scripts/badge-spec.sh"
+              bash "$RUNNER_TEMP/plugin-ci/ci/scripts/badge-spec.sh"
             echo "$delim"
           } >> "$GITHUB_OUTPUT"
 
-  # Renders and publishes the badges (rjstone/plugin-ci, badges.yml): only on pushes (or manual runs) on the
+  # Renders and publishes the badges (rjstone/plugin-marketplace, plugin-badges.yml): only on pushes (or manual runs) on the
   # default branch, whatever the check job's result.
   badges:
     needs: check
     if: ${{ always() && inputs.badges && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && needs.check.outputs.badge-spec != '' }}
     permissions:
       contents: write   # for badges.yml's push-badges job; its render job lowers it to read
-    uses: rjstone/plugin-ci/.github/workflows/badges.yml@main
+    uses: rjstone/plugin-marketplace/.github/workflows/plugin-badges.yml@main
     with:
       spec: ${{ needs.check.outputs.badge-spec }}

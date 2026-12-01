@@ -12,7 +12,7 @@
 # Publishing is a GitHub Release with git-cliff's notes for that tag, then (when "client-id" is
 # given) a start of the marketplace's update workflow.
 #
-# Called with workflow_call (uses: rjstone/plugin-ci/.github/workflows/release.yml@main). The
+# Called with workflow_call (uses: rjstone/plugin-marketplace/.github/workflows/plugin-release.yml@main). The
 # caller's job grants "contents: write" and "actions: write", and limits push runs to tags and
 # release commits with an "if:" (see README.md).
 #
@@ -81,7 +81,7 @@ jobs:
           node-version: 22
       - name: Fetch plugin-ci scripts
         env:
-          CI_REPO: ${{ job.workflow_repository || 'rjstone/plugin-ci' }}
+          CI_REPO: ${{ job.workflow_repository || 'rjstone/plugin-marketplace' }}
           CI_SHA: ${{ job.workflow_sha || 'main' }}
         run: |
           echo "plugin-ci scripts: $CI_REPO at $CI_SHA"
@@ -99,13 +99,13 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_BUMP: ${{ inputs.bump }}
           MANIFEST: ${{ inputs.plugin-path }}/.claude-plugin/plugin.json
-        run: bash "$RUNNER_TEMP/plugin-ci/scripts/release-plan.sh"
+        run: bash "$RUNNER_TEMP/plugin-ci/ci/scripts/release-plan.sh"
       - name: Prepare the release commit
         if: ${{ steps.plan.outputs.mode == 'dispatch' }}
         env:
           VERSION: ${{ steps.plan.outputs.version }}
           MANIFEST: ${{ inputs.plugin-path }}/.claude-plugin/plugin.json
-        run: bash "$RUNNER_TEMP/plugin-ci/scripts/release-prepare.sh" "$VERSION" "$MANIFEST" "$RUNNER_TEMP/release/release.patch"
+        run: bash "$RUNNER_TEMP/plugin-ci/ci/scripts/release-prepare.sh" "$VERSION" "$MANIFEST" "$RUNNER_TEMP/release/release.patch"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ steps.plan.outputs.mode == 'dispatch' }}
         with:
@@ -219,7 +219,7 @@ jobs:
     if: ${{ always() && needs.publish.result == 'success' && inputs.client-id != '' }}
     permissions:
       contents: read
-    uses: rjstone/plugin-ci/.github/workflows/notify-marketplace.yml@main
+    uses: rjstone/plugin-marketplace/.github/workflows/plugin-notify-marketplace.yml@main
     with:
       tag: ${{ needs.plan.outputs.tag }}
       client-id: ${{ inputs.client-id }}

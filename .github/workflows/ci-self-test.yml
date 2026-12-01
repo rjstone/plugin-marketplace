@@ -29,7 +29,7 @@ jobs:
       - name: actionlint
         run: '"$RUNNER_TEMP/actionlint/actionlint"'
       - name: shellcheck
-        run: shellcheck scripts/*.sh actions/validate/*.sh tests/*.sh
+        run: shellcheck ci/scripts/*.sh ci/actions/validate/*.sh ci/tests/*.sh
 
   scripts:
     runs-on: ubuntu-latest
@@ -42,13 +42,13 @@ jobs:
         with:
           node-version: 22
       - name: Script tests
-        run: bash tests/run.sh
-      # badges.sh installs badge-maker with "npm ci" from scripts/badges/package-lock.json, so this
-      # step also fails when the lockfile is out of sync with scripts/badges/package.json.
+        run: bash ci/tests/run.sh
+      # badges.sh installs badge-maker with "npm ci" from ci/scripts/badges/package-lock.json, so this
+      # step also fails when the lockfile is out of sync with ci/scripts/badges/package.json.
       - name: Render two badges with the locked badge-maker
         run: |
           printf 'check|check|passing|brightgreen|githubactions\ntests|tests|3 passed|brightgreen\n' > "$RUNNER_TEMP/spec.txt"
-          bash scripts/badges.sh "$RUNNER_TEMP/spec.txt" "$RUNNER_TEMP/badges"
+          bash ci/scripts/badges.sh "$RUNNER_TEMP/spec.txt" "$RUNNER_TEMP/badges"
           for f in check tests; do
             test -f "$RUNNER_TEMP/badges/$f.svg"
             head -c 4 "$RUNNER_TEMP/badges/$f.svg" | grep -q '^<svg'
@@ -65,14 +65,14 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      - uses: ./actions/validate
+      - uses: ./ci/actions/validate
         with:
-          working-directory: tests/fixtures/plugin
+          working-directory: ci/tests/fixtures/plugin
 
   integration:
     permissions:
       contents: write # check.yml's nested push-badges job asks for it, even when it is skipped
-    uses: ./.github/workflows/check.yml
+    uses: ./.github/workflows/plugin-check.yml
     with:
       repository: rjstone/harness-plugin-template
       template-repo: rjstone/harness-plugin-template
