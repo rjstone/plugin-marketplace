@@ -22,8 +22,16 @@ const USES = /uses:(\s+)[\w.-]+\/[\w.-]+\/(\.github\/workflows\/plugin-[\w-]+\.y
 const FALLBACK_REPO = /(job\.workflow_repository \|\| )'[^']*'/g;
 const FALLBACK_SHA = /(job\.workflow_sha \|\| )'[^']*'/g;
 
+// The `default:` of the marketplace-owner / marketplace-repo inputs: the CI repo is the marketplace
+// that gets notified. Matches only the input's own block (no blank or dedented line in between).
+const INPUT_DEFAULT = (name: string) =>
+  new RegExp(`(^[ \\t]+${name}:[ \\t]*\\n(?:[ \\t]+[^\\n]*\\n)*?[ \\t]+default:[ \\t]+)[^\\n#]*?([ \\t]*(?:#[^\\n]*)?$)`, 'm');
+
 export function rewriteCiRefs(text: string, ci: CiOptions): string {
+  const [owner, name] = ci.repo.split('/');
   return text
+    .replace(INPUT_DEFAULT('marketplace-owner'), (_m, pre: string, post: string) => `${pre}${owner}${post}`)
+    .replace(INPUT_DEFAULT('marketplace-repo'), (_m, pre: string, post: string) => `${pre}${name}${post}`)
     .replace(USES, (_m, sp: string, p: string) => `uses:${sp}${ci.repo}/${p}@${ci.ref}`)
     .replace(FALLBACK_REPO, (_m, pre: string) => `${pre}'${ci.repo}'`)
     .replace(FALLBACK_SHA, (_m, pre: string) => `${pre}'${ci.ref}'`);

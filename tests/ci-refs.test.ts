@@ -69,3 +69,32 @@ test('rejects bad ci values', () => {
     assert.ok(validateConfig({ ...base, ci }, '/').errors.length > 0, JSON.stringify(ci));
   }
 });
+
+const INPUTS = [
+  '    inputs:',
+  '      marketplace-owner:',
+  '        description: Owner of the marketplace repo',
+  '        type: string',
+  '        default: rjstone',
+  '      marketplace-repo:',
+  '        description: Name of the marketplace repo',
+  '        type: string',
+  '        default: plugin-marketplace',
+  '      other:',
+  '        type: string',
+  '        default: rjstone',
+  '',
+].join('\n');
+
+test('fork rewrites the marketplace-owner and marketplace-repo defaults', () => {
+  const out = rewriteCiRefs(INPUTS, { repo: 'alice/market', ref: 'v2' }).split('\n');
+  assert.equal(out[4], '        default: alice');
+  assert.equal(out[8], '        default: market');
+});
+
+test('an unrelated input default is untouched', () => {
+  const out = rewriteCiRefs(INPUTS, { repo: 'alice/market', ref: 'v2' }).split('\n');
+  assert.equal(out[11], '        default: rjstone');
+  const only = '  other:\n    default: rjstone\n';
+  assert.equal(rewriteCiRefs(only, { repo: 'alice/market', ref: 'v2' }), only);
+});
