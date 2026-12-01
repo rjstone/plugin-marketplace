@@ -2,8 +2,8 @@
   "plugins": {
     "custom-compaction": {
       "url": "https://github.com/rjstone/custom-compaction-plugin.git",
-      "tag": "v0.8.2",
-      "commit": "c2f01ded5afd22aeda77e6605c37466fb473aafd",
+      "tag": "v0.8.3",
+      "commit": "7c97e0a54ddd00face15aa4a17fa267b5e707cd0",
       "override": false
     },
     "docshelf": {
