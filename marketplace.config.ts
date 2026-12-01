@@ -63,7 +63,7 @@ export default defineMarketplace({
     // Example: a plugin in a subdirectory of another repo.
     // {
     //   name: 'other-plugin',
-    //   source: { type: 'github', repo: 'rjstone/claude', path: 'plugins/other-plugin' },
+    //   source: { type: 'github', repo: 'example-owner/plugin-collection', path: 'plugins/other-plugin' },
     // },
     //
     // Example: hold a plugin back on an older release.
