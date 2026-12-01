@@ -42,8 +42,8 @@
       "source": {
         "source": "github",
         "repo": "rjstone/opencode-dev-plugin",
-        "ref": "v0.2.1",
-        "sha": "27c8f56191fcbfc1763ffb22bebf3f09f0eb7713"
+        "ref": "v0.2.2",
+        "sha": "3289e60669dee1512454caab56a6f1769a677d24"
       },
       "description": "Skills for developing with opencode v2: writing plugins (@opencode/plugin, SDK, client), the CLI and TUI, the server HTTP API (OpenAPI lookup), and OpenCode Console administration and inference."
     }
