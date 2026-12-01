@@ -36,3 +36,8 @@ README). This is normally updated by a workflow triggered by a dispatch from eac
 plugin is updated.
 
 Details on how the catalogs are built and updated: [AGENTS.md](AGENTS.md).
+
+## Shared CI
+
+This repo also hosts the shared GitHub Actions CI (reusable check, badges, release and
+notify-marketplace workflows) that the plugin repos call. See [ci/README.md](ci/README.md).

@@ -1,6 +1,9 @@
-# plugin-ci
+# Shared CI
 
-Shared GitHub Actions CI for the plugin repos of one maintainer. Instead of copying the same
+Shared GitHub Actions CI for the plugin repos of one maintainer. It lives in the marketplace repo
+(`rjstone/plugin-marketplace`, this repo; replace that with `<owner>/<marketplace-repo>` for a
+fork): the reusable workflows are `.github/workflows/plugin-{check,badges,release,notify-marketplace}.yml`
+and the scripts are under `ci/`. Instead of copying the same
 workflows into every plugin repo, each repo keeps three small caller files that point here:
 
 - `check.yml`: the repo's own checks, Claude Code plugin validation at a pinned CLI version,
@@ -33,7 +36,7 @@ jobs:
   check:
     permissions:
       contents: write   # for the nested badges job; the nested check job lowers it to read
-    uses: rjstone/plugin-ci/.github/workflows/check.yml@main
+    uses: rjstone/plugin-marketplace/.github/workflows/plugin-check.yml@main
 ```
 
 Every caller of `check.yml` must grant `contents: write` to the call. GitHub rejects a call
@@ -68,7 +71,7 @@ jobs:
     permissions:
       contents: write   # the release commit, the tag and the GitHub Release
       actions: write    # to start check.yml on the release commit of a manual run
-    uses: rjstone/plugin-ci/.github/workflows/release.yml@main
+    uses: rjstone/plugin-marketplace/.github/workflows/plugin-release.yml@main
     with:
       bump: ${{ inputs.bump }}
       version: ${{ inputs.version }}
@@ -92,7 +95,7 @@ permissions:
   contents: read
 jobs:
   notify:
-    uses: rjstone/plugin-ci/.github/workflows/notify-marketplace.yml@main
+    uses: rjstone/plugin-marketplace/.github/workflows/plugin-notify-marketplace.yml@main
     with:
       tag: ${{ inputs.tag }}
       client-id: ${{ vars.MARKETPLACE_APP_CLIENT_ID }}
@@ -148,7 +151,7 @@ calls it; a repo that runs its own test workflow can call it directly:
     if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     permissions:
       contents: write
-    uses: rjstone/plugin-ci/.github/workflows/badges.yml@main
+    uses: rjstone/plugin-marketplace/.github/workflows/plugin-badges.yml@main
     with:
       spec: ${{ needs.test.outputs.badge-spec }}
       keep-others: true
@@ -163,7 +166,7 @@ The caller decides when to publish: only for pushes or scheduled runs on the def
 never for pull requests (a fork's pull request must not publish its numbers).
 
 - `render-badges` (token `contents: read`) renders the lines with badge-maker, installed by
-  `npm ci --ignore-scripts` from the lockfile in `scripts/badges`, and uploads the SVG files as
+  `npm ci --ignore-scripts` from the lockfile in `ci/scripts/badges`, and uploads the SVG files as
   the artifact `plugin-ci-badges` (kept for 1 day).
 - `push-badges` (token `contents: write`) checks out nothing, fetches no plugin-ci scripts and
   runs no npm, npx or node: it downloads the artifact, refuses it unless it holds at least one
@@ -261,21 +264,21 @@ passed nor failed:
 
 A called workflow fetches this repo's scripts from its own repository and commit
 (`job.workflow_repository` and `job.workflow_sha`), so the workflow and its scripts always come
-from the same commit. To try a branch of plugin-ci from a plugin repo, change only the ref:
+from the same commit. To try a branch of this repo from a plugin repo, change only the ref (`<owner>/<marketplace-repo>` as above):
 
 ```yaml
-    uses: rjstone/plugin-ci/.github/workflows/check.yml@my-branch
+    uses: rjstone/plugin-marketplace/.github/workflows/plugin-check.yml@my-branch
 ```
 
-This repo's own `self-test.yml` calls `./.github/workflows/check.yml`, so every push here tests
+This repo's own `ci-self-test.yml` calls `./.github/workflows/plugin-check.yml`, so every push here tests
 the workflow and the scripts of that commit together. Those two context properties exist on
 GitHub.com, not on GitHub Enterprise Server.
 
 ## Running the tests locally
 
 ```sh
-bash tests/run.sh
-shellcheck scripts/*.sh actions/validate/*.sh tests/*.sh
+bash ci/tests/run.sh
+shellcheck ci/scripts/*.sh ci/actions/validate/*.sh ci/tests/*.sh
 actionlint
 ```
 
@@ -285,7 +288,7 @@ The tests are bash, need no network and use fixture logs and a fixture plugin un
 ## The validate action
 
 `actions/validate` is a composite action for workflows that are not the shared ones and need the
-same pinned `claude plugin validate`: `uses: rjstone/plugin-ci/actions/validate@main`.
+same pinned `claude plugin validate`: `uses: rjstone/plugin-marketplace/ci/actions/validate@main`.
 
 | Input | Default | What it does |
 |---|---|---|

@@ -57,13 +57,80 @@ generator (see "Generator" below).
 | `opencode/opencode.jsonc` | generated: opencode config snippet, not a catalog (see below) |
 | `pi/packages.json` | generated: Pi `packages` snippet, not a catalog (see below) |
 | `README.md` | hand-written, **except** the lines between the `<?start name="plugin_table" ...?>` and `<?end name="plugin_table" ...?>` markers, which the generator fills (see "README plugin table") |
-| `scripts/ci.sh` | this repo's own checks (`npm test`, `build.ts --check`, `npm run typecheck`); CI and local runs use it |
-| `.github/workflows/check.yml` | CI: a thin caller of the reusable `check` workflow in `rjstone/plugin-ci` (runs `scripts/ci.sh`, then `claude plugin validate`; no directory profile, no badges) |
+| `scripts/ci.sh` | this repo's own checks (`npm test`, `build.ts --check`, `npm run typecheck`, `ci/tests/run.sh`); CI and local runs use it |
+| `scripts/ci-refs.ts` | rewrites CI references from `ci` in the config (see "Shared CI") |
+| `ci/` | the shared CI for the maintainer's plugin repos: `scripts/`, `actions/validate/`, `tests/`, `README.md` (callers and inputs) |
+| `.github/workflows/plugin-check.yml`, `plugin-badges.yml`, `plugin-release.yml`, `plugin-notify-marketplace.yml` | the reusable workflows (`workflow_call`) that plugin repos call at `@main`; `plugin-check` calls `plugin-badges`, `plugin-release` calls `plugin-notify-marketplace` |
+| `.github/workflows/check.yml` | this repo's CI: a thin caller of `plugin-check.yml` here (runs `scripts/ci.sh`, then `claude plugin validate`; no directory profile, no badges) |
+| `.github/workflows/ci-self-test.yml` | the shared CI's own tests: actionlint, shellcheck, script tests, the validate action on a fixture, and `plugin-check` against a real plugin repo |
+| `.github/dependabot.yml` | version updates for the pins: actions (one grouped PR), badge-maker (`/ci/scripts/badges`), the Claude Code CLI (`/ci/actions/validate`) |
+| `LICENSE` | MIT; covers the whole repo, `ci/` included |
 | `.github/workflows/update.yml` | the update job: runs on plugin releases, daily, on config changes, or by hand |
-| `docs/plugin-repo-release-workflow.yml` | a caller of `plugin-ci`'s `notify-marketplace` workflow that plugin repos copy; it starts `update.yml` when they tag a release |
+| `docs/plugin-repo-release-workflow.yml` | a caller of this repo's `plugin-notify-marketplace.yml` workflow that plugin repos copy; it starts `update.yml` when they tag a release |
 
 The marketplace `name` is **`rjstone`**, so installs read `<plugin>@rjstone`. Change it in
 `marketplace.config.ts`.
+
+## Shared CI (`ci/`)
+
+The reusable workflows (`.github/workflows/plugin-*.yml`), the composite action
+(`ci/actions/validate/`) and the bash scripts they run live here. Plugin repos call them as
+`rjstone/plugin-marketplace/.github/workflows/plugin-<name>.yml@main`; `ci/README.md` documents
+the callers, inputs and the `scripts/ci.sh` contract. This repo's own `check.yml` calls
+`plugin-check.yml` the same way. `update.yml`'s bot also pushes to this `main`, but only generated
+catalog files.
+
+Rules:
+
+- No plugin-specific logic in `ci/` or in `plugin-*.yml`.
+- Never `${{ }}` inside a `run:` block: pass values through `env:`.
+- Every workflow has a top-level `permissions:`; jobs grant the least they need. Every checkout
+  sets `persist-credentials: false`.
+- Third-party actions are pinned to a commit SHA with the version in a trailing comment. Look the
+  SHA up, never write it from memory.
+- Pins live here and nowhere else: `@anthropic-ai/claude-code` (an exact version) in
+  `ci/actions/validate/package.json`, which `validate.sh` reads and runs with npx; `badge-maker`
+  (an exact version) in `ci/scripts/badges/package.json`, with every dependency locked in
+  `ci/scripts/badges/package-lock.json`; the Node version in `plugin-check.yml`; actionlint in
+  `ci-self-test.yml`. To change badge-maker, edit `package.json` and regenerate the lockfile with
+  `npm install --package-lock-only --ignore-scripts` in `ci/scripts/badges`; never edit the
+  lockfile by hand.
+- Dependabot (`.github/dependabot.yml`) opens pull requests for the action pins (one grouped PR),
+  badge-maker and the Claude Code CLI version. Read the `ci-self-test` run on such a PR before
+  merging: a merge reaches every plugin repo at once. actionlint (a tarball and its sha256) and
+  the Node version are updated by hand.
+- npm packages never run in a job that holds a write token: `plugin-badges.yml` renders badges in
+  `render-badges` (read-only) and pushes them from `push-badges`, which runs only git (no
+  checkout, no shared-CI scripts, no npm, npx or node). `plugin-release.yml` follows the same
+  split: `plan` runs the repo's `scripts/release.sh` and npm tools under a read-only token and
+  hands over a patch; `push` holds the write token and runs only git.
+- The shared workflows fetch their scripts from `job.workflow_repository` at `job.workflow_sha`,
+  falling back to the `ci` repo and ref from the config if a value is empty; the step prints
+  which it used (`plugin-ci scripts: <repo> at <sha>`). There is no ref input.
+  `.github/actionlint.yaml` ignores actionlint's complaint about those two properties until a
+  release knows them.
+- The "Fetch plugin-ci scripts" step is copied into `plugin-check.yml`, `plugin-badges.yml` and
+  `plugin-release.yml` (once each) and must stay byte-identical; `ci/tests/test-workflows.sh`
+  checks it. Change all copies together.
+- Scripts start with `#!/usr/bin/env bash` and `set -euo pipefail` and pass `shellcheck`.
+- No em dashes in new text; use "-" or rephrase.
+- This repo is public: no secrets, account names or home-directory paths in any file.
+
+Releases: there are none. Callers use `@main`, so `main` must always work. Change scripts
+test-first (a failing `ci/tests/test-*.sh` case, then the fix). Read the `ci-self-test` and
+`check` runs before you start and after every push to `main`; a red `main` breaks every plugin
+repo's CI. To try a risky change on a branch, call it from a plugin repo with `@<branch>`.
+
+Before committing a `ci/` or workflow change:
+
+```sh
+bash ci/tests/run.sh
+shellcheck ci/scripts/*.sh ci/actions/validate/*.sh ci/tests/*.sh
+actionlint
+```
+
+`scripts/ci.sh` runs only the first. shellcheck and actionlint stay in `ci-self-test.yml`
+because the `check` runner doesn't install them.
 
 ## Harnesses with a catalog that can point at other repos
 
@@ -406,6 +473,9 @@ How a config `source` maps into each catalog. "Lock" means that plugin's entry i
   of every catalog until it resolves.
 - Codex `policy` defaults to `AVAILABLE` / `ON_INSTALL`, and `category` to `Productivity`.
   Override them with `codex: {...}`.
+- `ci: {repo, ref}` names the repo and ref that hold the shared CI. `scripts/ci-refs.ts` rewrites
+  the `uses:` lines, the script-fetch fallbacks and the `marketplace-owner`/`marketplace-repo`
+  input defaults to match, and `--check` fails if they are stale. Never edit them by hand.
 - `claude: {...}` merges extra fields into the Claude entry, such as `strict: false`.
 - `exclude: ['codex']` leaves a plugin out of a catalog. `vendor: false` stops copying it (and
   so leaves it out of Cursor).
@@ -495,7 +565,7 @@ Without this, new releases are picked up by the daily run.
    plugin listed in another marketplace sets the `marketplace-owner` and `marketplace-repo`
    inputs. It can also be run by hand (Actions > notify-marketplace > Run workflow) for a
    tag pushed before it was added.
-   A plugin repo that calls `plugin-ci`'s `release.yml` doesn't need this file's tag trigger:
+   A plugin repo that calls this repo's `plugin-release.yml` doesn't need this file's tag trigger:
    that workflow notifies the marketplace itself after it publishes (pass it `client-id` and the
    `private-key` secret), and the tags it pushes start no other workflow. Such a repo keeps
    `notify-marketplace.yml` with `workflow_dispatch` only.

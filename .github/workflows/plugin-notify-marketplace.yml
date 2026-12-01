@@ -4,7 +4,7 @@
 # repo's latest release tag; only a plain release tag (vX.Y.Z or X.Y.Z) is sent. It checks out
 # nothing and runs no repo code.
 #
-# release.yml calls it after publishing. A plugin repo can also call it by hand
+# plugin-release.yml calls it after publishing. A plugin repo can also call it by hand
 # (uses: rjstone/plugin-marketplace/.github/workflows/plugin-notify-marketplace.yml@main, from a workflow_dispatch
 # workflow) to report a tag again. The caller grants
 # "contents: read" and passes the GitHub App's Client ID ("client-id") and its private key

@@ -5,7 +5,7 @@
 #    tags it and publishes. Nobody pushes a tag.
 # 2. A manual run (workflow_dispatch) with "bump" (patch, minor, major) or "version": the workflow
 #    runs the repo's scripts/release.sh X.Y.Z, pushes the result as the release commit, tags it,
-#    publishes, and starts check.yml on the new commit.
+#    publishes, and starts the caller's check.yml on the new commit.
 # 3. A release tag is pushed by hand: the workflow checks that it matches the manifest and
 #    publishes.
 #
@@ -114,7 +114,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # Holds the write token and runs only git: no checkout action, no plugin-ci scripts, no npm or
+  # Holds the write token and runs only git: no checkout action, no shared-CI scripts, no npm or
   # node. On a manual run it commits the patch on top of the commit the run started from and
   # pushes it (the push fails if the branch moved meanwhile). Then it pushes the tag.
   push:
@@ -169,7 +169,7 @@ jobs:
           echo "tagged $(git rev-parse HEAD) as $TAG"
 
   # The release commit of a manual run was pushed with GITHUB_TOKEN, which starts no workflows,
-  # so check.yml (and its badges) would never run on it. A workflow_dispatch is the exception.
+  # so the caller's check.yml (and its badges) would never run on it. A workflow_dispatch is the exception.
   start-check:
     needs: [plan, push]
     if: ${{ needs.plan.outputs.mode == 'dispatch' }}

@@ -7,3 +7,6 @@ cd "$(dirname "$0")/.."
 npm test
 node scripts/build.ts --check
 npm run typecheck
+# The shared CI's script tests. shellcheck and actionlint run in ci-self-test.yml instead,
+# because the runner of the check workflow doesn't install them.
+bash ci/tests/run.sh

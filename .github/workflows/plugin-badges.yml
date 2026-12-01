@@ -3,14 +3,14 @@
 # (https://raw.githubusercontent.com/<owner>/<repo>/badges/<name>.svg).
 #
 # Called with workflow_call (uses: rjstone/plugin-marketplace/.github/workflows/plugin-badges.yml@main), from
-# check.yml here and from repos that run their own test workflow. The caller decides when: call
+# plugin-check.yml here and from repos that run their own test workflow. The caller decides when: call
 # it only for pushes (or scheduled runs) on the default branch, never for pull requests, and
 # grant the calling job "contents: write".
 #
 # "render-badges" renders with a read-only token (badge-maker, installed from the lockfile in
 # ci/scripts/badges) and uploads the SVG files as an artifact. "push-badges" downloads them, checks
 # them and pushes them. Only push-badges has the write token, and it runs no third-party code:
-# no checkout, no plugin-ci scripts, no npm or node, only git.
+# no checkout, no shared-CI scripts, no npm or node, only git.
 # Actions are pinned to commit SHAs (the version is in the comment).
 name: badges
 on:
@@ -61,7 +61,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # Holds the write token and runs only git: no checkout, no plugin-ci scripts, no npm or node.
+  # Holds the write token and runs only git: no checkout, no shared-CI scripts, no npm or node.
   # It publishes the artifact only if every file is a <name>.svg that starts with "<svg".
   push-badges:
     needs: render-badges

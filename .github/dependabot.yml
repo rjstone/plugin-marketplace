@@ -1,0 +1,44 @@
+# Version updates for the pins that live in this repo. Callers use @main, so a merged update
+# reaches every plugin repo at once: read the self-test run on the PR before merging.
+# Not covered (update by hand): actionlint in self-test.yml (a release tarball and its sha256)
+# and the Node version in the workflows.
+version: 2
+updates:
+  # Actions pinned to commit SHAs in the workflows. One PR for all of them, so the three
+  # identical "Fetch plugin-ci scripts" copies never get out of step with each other.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
+
+  # badge-maker and its locked dependencies (ci/scripts/badges/package-lock.json).
+  - package-ecosystem: npm
+    directory: /ci/scripts/badges
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
+
+  # The Claude Code CLI version that validate.sh runs (ci/actions/validate/package.json, no
+  # lockfile). It releases often, so this is monthly.
+  - package-ecosystem: npm
+    directory: /ci/actions/validate
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: chore
+      include: scope
