@@ -23,8 +23,8 @@
       "source": {
         "source": "github",
         "repo": "rjstone/github-ninja-plugin",
-        "ref": "v0.5.0",
-        "sha": "1f43248a78975791bd6e7c420ebb91a3b06e419b"
+        "ref": "v0.5.1",
+        "sha": "971cddf8ba667cf8d5abc7224dfc34e9d13783c0"
       },
       "description": "GitHub know-how for coding agents: the gh CLI and API, issues, commits and rebases, CI failure diagnosis, GitHub Actions hardening and efficiency, repo security audits, Dependabot, secret scanning, CodeQL and more."
     },
