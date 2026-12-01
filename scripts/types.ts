@@ -74,6 +74,14 @@ export interface PluginDef {
   pi?: PiOptions | true;
 }
 
+/** Where the shared CI (reusable workflows, validate action) is called from. */
+export interface CiOptions {
+  /** `owner/repo` that holds the reusable workflows. */
+  repo: string;
+  /** Branch, tag or commit the callers pin them at. */
+  ref: string;
+}
+
 export interface MarketplaceConfig {
   /** Marketplace name: installs read `<plugin>@<name>`. Lowercase kebab-case. */
   name: string;
@@ -86,6 +94,8 @@ export interface MarketplaceConfig {
    * needs. Default: false (Cursor support is deferred; see AGENTS.md "Cursor").
    */
   cursor?: boolean;
+  /** The shared CI this repo's workflows call. Default: rjstone/plugin-marketplace at main. */
+  ci?: CiOptions;
   plugins: PluginDef[];
 }
 

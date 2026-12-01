@@ -12,6 +12,9 @@ export default defineMarketplace({
   // Cursor support is deferred (see AGENTS.md "Cursor"). `true` brings back the Cursor catalog
   // and the vendor/ copies it needs; the next update run fills them in.
   cursor: false,
+  // The shared CI (reusable workflows in .github/workflows/plugin-*.yml, ci/actions/validate)
+  // that the workflow files call. A fork sets its own repo here; build.ts rewrites the references.
+  ci: { repo: 'rjstone/plugin-marketplace', ref: 'main' },
   plugins: [
     {
       name: 'custom-compaction',

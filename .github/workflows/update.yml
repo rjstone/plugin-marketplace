@@ -60,7 +60,7 @@ jobs:
           STATUS: ${{ steps.update.outputs.status }}
         run: node scripts/build.ts --check || test "$STATUS" = "1"
       - name: Validate the Claude Code catalog
-        uses: rjstone/plugin-ci/actions/validate@main
+        uses: rjstone/plugin-marketplace/ci/actions/validate@main
         with:
           validate-directory: 'false'
       - name: Commit and push (retries if main moved during the run)

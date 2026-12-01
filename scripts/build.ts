@@ -12,6 +12,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { CI_REF_FILES, DEFAULT_CI, rewriteCiRefs } from './ci-refs.ts';
 import { LOCK_FILE, pluginGitUrl, readLock } from './lock.ts';
 import type { LockEntry, LockFile } from './lock.ts';
 import { pluginTable, README_FILE, spliceReadme } from './readme.ts';
@@ -59,6 +60,11 @@ export function validateConfig(cfg: MarketplaceConfig, root: string): { errors: 
   const warnings: string[] = [];
   if (!KEBAB.test(cfg.name)) errors.push(`marketplace name "${cfg.name}" must be lowercase kebab-case`);
   if (!cfg.owner?.name) errors.push('owner.name is required');
+
+  if (cfg.ci !== undefined) {
+    if (!GH_REPO.test(cfg.ci.repo ?? '')) errors.push('ci.repo must be "owner/repo"');
+    if (!/^[\w./-]+$/.test(cfg.ci.ref ?? '')) errors.push('ci.ref must be a non-empty branch, tag or commit name');
+  }
 
   const seen = new Set<string>();
   for (const p of cfg.plugins) {
@@ -159,8 +165,9 @@ function header(cfg: MarketplaceConfig): Json {
  * not exist (its harness is turned off), so writing deletes it and --check flags it.
  * `ready`: vendored plugins whose vendor/ copy matches the lock (see vendorReady); others are left out of Cursor.
  * `readme`: the current README.md; when given, its plugin_table section is regenerated (throws on bad markers).
+ * `ciFiles`: current text of the CI_REF_FILES that exist; their CI references are rewritten to `cfg.ci`.
  */
-export function buildOutputs(cfg: MarketplaceConfig, lock: LockFile, ready: Set<string> = new Set(), readme?: string): Map<string, string | null> {
+export function buildOutputs(cfg: MarketplaceConfig, lock: LockFile, ready: Set<string> = new Set(), readme?: string, ciFiles: Map<string, string> = new Map()): Map<string, string | null> {
   const out = new Map<string, string | null>();
   const listable = cfg.plugins
     .map((p) => ({ p, ...lockFor(p, lock) }))
@@ -219,7 +226,23 @@ export function buildOutputs(cfg: MarketplaceConfig, lock: LockFile, ready: Set<
 
   if (readme !== undefined) out.set(README_FILE, spliceReadme(readme, pluginTable(cfg, lock)));
 
+  const ci = cfg.ci ?? DEFAULT_CI;
+  for (const f of CI_REF_FILES) {
+    const current = ciFiles.get(f);
+    if (current !== undefined) out.set(f, rewriteCiRefs(current, ci));
+  }
+
   return out;
+}
+
+/** The current text of each CI_REF_FILES entry that exists. */
+export async function readCiFiles(root: string): Promise<Map<string, string>> {
+  const files = new Map<string, string>();
+  for (const f of CI_REF_FILES) {
+    const file = path.join(root, f);
+    if (existsSync(file)) files.set(f, await readFile(file, 'utf8'));
+  }
+  return files;
 }
 
 /** The current README.md, or undefined when the repo has none (then no table is generated). */
@@ -320,7 +343,7 @@ async function main(): Promise<void> {
   const readme = await readReadme(root);
   let outputs: Map<string, string | null>;
   try {
-    outputs = buildOutputs(cfg, lock, await vendorReady(cfg, lock, root), readme);
+    outputs = buildOutputs(cfg, lock, await vendorReady(cfg, lock, root), readme, await readCiFiles(root));
   } catch (err) {
     console.error(`error: ${(err as Error).message}`);
     process.exit(1);
