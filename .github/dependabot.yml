@@ -5,7 +5,7 @@
 version: 2
 updates:
   # Actions pinned to commit SHAs in the workflows. One PR for all of them, so the three
-  # identical "Fetch plugin-ci scripts" copies never get out of step with each other.
+  # identical "Fetch shared CI scripts" copies never get out of step with each other.
   - package-ecosystem: github-actions
     directory: /
     schedule:

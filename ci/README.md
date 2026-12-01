@@ -167,8 +167,8 @@ never for pull requests (a fork's pull request must not publish its numbers).
 
 - `render-badges` (token `contents: read`) renders the lines with badge-maker, installed by
   `npm ci --ignore-scripts` from the lockfile in `ci/scripts/badges`, and uploads the SVG files as
-  the artifact `plugin-ci-badges` (kept for 1 day).
-- `push-badges` (token `contents: write`) checks out nothing, fetches no plugin-ci scripts and
+  the artifact `shared-ci-badges` (kept for 1 day).
+- `push-badges` (token `contents: write`) checks out nothing, fetches no shared-CI scripts and
   runs no npm, npx or node: it downloads the artifact, refuses it unless it holds at least one
   file and every file is a `<name>.svg` (lowercase letters, digits and hyphens) that starts with
   `<svg`, and pushes the files as the single commit of the branch. With `keep-others` it first

@@ -106,10 +106,10 @@ Rules:
   hands over a patch; `push` holds the write token and runs only git.
 - The shared workflows fetch their scripts from `job.workflow_repository` at `job.workflow_sha`,
   falling back to the `ci` repo and ref from the config if a value is empty; the step prints
-  which it used (`plugin-ci scripts: <repo> at <sha>`). There is no ref input.
+  which it used (`shared CI scripts: <repo> at <sha>`). There is no ref input.
   `.github/actionlint.yaml` ignores actionlint's complaint about those two properties until a
   release knows them.
-- The "Fetch plugin-ci scripts" step is copied into `plugin-check.yml`, `plugin-badges.yml` and
+- The "Fetch shared CI scripts" step is copied into `plugin-check.yml`, `plugin-badges.yml` and
   `plugin-release.yml` (once each) and must stay byte-identical; `ci/tests/test-workflows.sh`
   checks it. Change all copies together.
 - Scripts start with `#!/usr/bin/env bash` and `set -euo pipefail` and pass `shellcheck`.

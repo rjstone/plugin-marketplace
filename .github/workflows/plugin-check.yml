@@ -68,15 +68,15 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      - name: Fetch plugin-ci scripts
+      - name: Fetch shared CI scripts
         env:
           CI_REPO: ${{ job.workflow_repository || 'rjstone/plugin-marketplace' }}
           CI_SHA: ${{ job.workflow_sha || 'main' }}
         run: |
-          echo "plugin-ci scripts: $CI_REPO at $CI_SHA"
-          git init -q "$RUNNER_TEMP/plugin-ci"
-          git -C "$RUNNER_TEMP/plugin-ci" fetch -q --depth 1 "https://github.com/$CI_REPO" "$CI_SHA"
-          git -C "$RUNNER_TEMP/plugin-ci" checkout -q FETCH_HEAD
+          echo "shared CI scripts: $CI_REPO at $CI_SHA"
+          git init -q "$RUNNER_TEMP/shared-ci"
+          git -C "$RUNNER_TEMP/shared-ci" fetch -q --depth 1 "https://github.com/$CI_REPO" "$CI_SHA"
+          git -C "$RUNNER_TEMP/shared-ci" checkout -q FETCH_HEAD
       - name: Repo checks (scripts/ci.sh)
         env:
           CI_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -96,7 +96,7 @@ jobs:
           PLUGIN_TESTS: ${{ inputs.plugin-tests }}
         run: |
           set -o pipefail
-          bash "$RUNNER_TEMP/plugin-ci/ci/actions/validate/validate.sh" 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
+          bash "$RUNNER_TEMP/shared-ci/ci/actions/validate/validate.sh" 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
       # Runs the template's own drift script, fetched from its "maintenance" branch. In a plugin
       # repo this only warns; in the template itself it fails when the list of shared files
       # names a path the template no longer has.
@@ -104,12 +104,12 @@ jobs:
         if: ${{ !cancelled() && inputs.template-repo != '' }}
         env:
           TEMPLATE_REPO: ${{ inputs.template-repo }}
-        run: bash "$RUNNER_TEMP/plugin-ci/ci/scripts/run-template-drift.sh"
+        run: bash "$RUNNER_TEMP/shared-ci/ci/scripts/run-template-drift.sh"
       - name: Count tests
         id: counts
         if: always()
         run: |
-          bash "$RUNNER_TEMP/plugin-ci/ci/scripts/count-tests.sh" "$RUNNER_TEMP/ci.log" >> "$GITHUB_OUTPUT"
+          bash "$RUNNER_TEMP/shared-ci/ci/scripts/count-tests.sh" "$RUNNER_TEMP/ci.log" >> "$GITHUB_OUTPUT"
           extra=""
           if [ -f "$RUNNER_TEMP/extra-badges.txt" ]; then
             extra=$(head -n 20 "$RUNNER_TEMP/extra-badges.txt")
@@ -136,7 +136,7 @@ jobs:
           {
             echo "spec<<$delim"
             PLUGIN_JSON="$PLUGIN_PATH/.claude-plugin/plugin.json" \
-              bash "$RUNNER_TEMP/plugin-ci/ci/scripts/badge-spec.sh"
+              bash "$RUNNER_TEMP/shared-ci/ci/scripts/badge-spec.sh"
             echo "$delim"
           } >> "$GITHUB_OUTPUT"
 

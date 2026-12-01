@@ -23,7 +23,7 @@ die() {
 }
 
 [ -f scripts/release.sh ] \
-  || die "this repo has no scripts/release.sh; a manual release needs it (see plugin-ci's README)"
+  || die "this repo has no scripts/release.sh; a manual release needs it (see the marketplace's ci/README.md)"
 
 bash scripts/release.sh "$version" || die "scripts/release.sh $version failed"
 

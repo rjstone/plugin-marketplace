@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Tests that the "Fetch plugin-ci scripts" step is byte-identical in every workflow that has it.
+# Tests that the "Fetch shared CI scripts" step is byte-identical in every workflow that has it.
 # Run from the repo root (tests/run.sh does).
 set -euo pipefail
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-# step_bodies FILE OUTPREFIX: write each "Fetch plugin-ci scripts" step (from its "- name:" line to
+# step_bodies FILE OUTPREFIX: write each "Fetch shared CI scripts" step (from its "- name:" line to
 # the line before the next step or job) to OUTPREFIX.1, OUTPREFIX.2, ...
 step_bodies() {
   awk -v prefix="$2" '
-    /^      - name: Fetch plugin-ci scripts$/ { n++; out = prefix "." n; inside = 1 }
-    inside && n > 0 && !/^      - name: Fetch plugin-ci scripts$/ && (/^      - / || /^  [A-Za-z_-]+:/ || /^[A-Za-z_-]+:/) { inside = 0 }
+    /^      - name: Fetch shared CI scripts$/ { n++; out = prefix "." n; inside = 1 }
+    inside && n > 0 && !/^      - name: Fetch shared CI scripts$/ && (/^      - / || /^  [A-Za-z_-]+:/ || /^[A-Za-z_-]+:/) { inside = 0 }
     inside { print > out }
   ' "$1"
 }
@@ -23,7 +23,7 @@ done
 for s in "$TMP"/steps/*.*.[0-9]*; do
   [ -f "$s" ] && count=$((count + 1))
 done
-check "three Fetch plugin-ci scripts steps" 3 "$count"
+check "three Fetch shared CI scripts steps" 3 "$count"
 
 first=""
 for s in "$TMP"/steps/*.*.[0-9]*; do
@@ -35,7 +35,7 @@ done
 check "step body has the fetch command" 1 "$(grep -c 'fetch -q --depth 1' "$first")"
 
 # Every shared-workflow or validate-action reference in the plugin-*.yml files uses one
-# repo and ref, and they equal the fallbacks of the "Fetch plugin-ci scripts" step.
+# repo and ref, and they equal the fallbacks of the "Fetch shared CI scripts" step.
 wf="$ROOT/.github/workflows"
 refs="$(grep -hoE 'uses: *[^ ]+/(\.github/workflows/plugin-[a-z-]+\.yml|ci/actions/validate)@[A-Za-z0-9_/-]+' "$wf"/plugin-*.yml \
   | sed -E 's/^uses: *//; s#/(\.github/workflows/|ci/actions/).*@# @#' | sort -u || true)"
