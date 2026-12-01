@@ -13,8 +13,8 @@
         "source": "git-subdir",
         "url": "https://github.com/rjstone/custom-compaction-plugin.git",
         "path": "claude-code/custom-compaction",
-        "ref": "v0.8.1",
-        "sha": "1f3ee8ef9fb5043dc1ede14377324a98a802c38d"
+        "ref": "v0.8.2",
+        "sha": "c2f01ded5afd22aeda77e6605c37466fb473aafd"
       },
       "description": "Replaces Claude Code's built-in compaction with a configurable summarizer (the session's model or any OpenAI/Anthropic-format endpoint)."
     },
