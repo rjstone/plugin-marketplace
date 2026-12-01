@@ -1,6 +1,6 @@
 {
   "packages": [
-    "git:github.com/rjstone/docshelf-plugin@v0.2.1",
+    "git:github.com/rjstone/docshelf-plugin@v0.2.2",
     "git:github.com/rjstone/opencode-dev-plugin@v0.2.1"
   ]
 }

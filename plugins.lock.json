@@ -8,14 +8,14 @@
     },
     "docshelf": {
       "url": "https://github.com/rjstone/docshelf-plugin.git",
-      "tag": "v0.2.1",
-      "commit": "016cee5eec7f86719eece7419b69d1295a62fa33",
+      "tag": "v0.2.2",
+      "commit": "e1f26efc7e46ef32e63e7fc0d75df95b928bafc1",
       "override": false
     },
     "github-ninja": {
       "url": "https://github.com/rjstone/github-ninja-plugin.git",
-      "tag": "v0.5.1",
-      "commit": "971cddf8ba667cf8d5abc7224dfc34e9d13783c0",
+      "tag": "v0.5.2",
+      "commit": "6616c37e76868442610cc40b068ece892313ce8d",
       "override": false
     },
     "opencode-dev": {

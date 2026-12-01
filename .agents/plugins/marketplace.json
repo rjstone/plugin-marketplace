@@ -9,7 +9,7 @@
       "source": {
         "source": "url",
         "url": "https://github.com/rjstone/github-ninja-plugin.git",
-        "sha": "971cddf8ba667cf8d5abc7224dfc34e9d13783c0"
+        "sha": "6616c37e76868442610cc40b068ece892313ce8d"
       },
       "policy": {
         "installation": "AVAILABLE",
@@ -22,7 +22,7 @@
       "source": {
         "source": "url",
         "url": "https://github.com/rjstone/docshelf-plugin.git",
-        "sha": "016cee5eec7f86719eece7419b69d1295a62fa33"
+        "sha": "e1f26efc7e46ef32e63e7fc0d75df95b928bafc1"
       },
       "policy": {
         "installation": "AVAILABLE",
