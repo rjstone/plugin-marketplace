@@ -1,0 +1,9 @@
+{
+  "name": "plugin-ci-validate",
+  "private": true,
+  "description": "The Claude Code CLI version that validate.sh runs with npx. An exact version; Dependabot updates it.",
+  "license": "MIT",
+  "dependencies": {
+    "@anthropic-ai/claude-code": "2.1.332"
+  }
+}

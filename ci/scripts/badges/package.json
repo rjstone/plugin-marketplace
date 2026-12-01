@@ -1,0 +1,9 @@
+{
+  "name": "plugin-ci-badges",
+  "private": true,
+  "description": "badge-maker at a pinned version, for scripts/badges.sh. Install with npm ci --ignore-scripts.",
+  "license": "MIT",
+  "dependencies": {
+    "badge-maker": "6.0.0"
+  }
+}

@@ -1,0 +1,140 @@
+# Reusable badge publisher: renders README badges from badge lines and publishes them on the
+# orphan branch "badges" of the calling repository
+# (https://raw.githubusercontent.com/<owner>/<repo>/badges/<name>.svg).
+#
+# Called with workflow_call (uses: rjstone/plugin-ci/.github/workflows/badges.yml@main), from
+# check.yml here and from repos that run their own test workflow. The caller decides when: call
+# it only for pushes (or scheduled runs) on the default branch, never for pull requests, and
+# grant the calling job "contents: write".
+#
+# "render-badges" renders with a read-only token (badge-maker, installed from the lockfile in
+# scripts/badges) and uploads the SVG files as an artifact. "push-badges" downloads them, checks
+# them and pushes them. Only push-badges has the write token, and it runs no third-party code:
+# no checkout, no plugin-ci scripts, no npm or node, only git.
+# Actions are pinned to commit SHAs (the version is in the comment).
+name: badges
+on:
+  workflow_call:
+    inputs:
+      spec:
+        description: Badge lines, one per line, name|label|message|color with an optional |logo (see scripts/badges.sh).
+        type: string
+        required: true
+      keep-others:
+        description: Keep the badges already on the branch that this call does not render. For repos where several workflows publish badges.
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  # Renders the badges with badge-maker (third-party npm code, installed from the lockfile in
+  # scripts/badges) under a read-only token, and hands the SVG files to push-badges as an artifact.
+  render-badges:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Fetch plugin-ci scripts
+        env:
+          CI_REPO: ${{ job.workflow_repository || 'rjstone/plugin-ci' }}
+          CI_SHA: ${{ job.workflow_sha || 'main' }}
+        run: |
+          echo "plugin-ci scripts: $CI_REPO at $CI_SHA"
+          git init -q "$RUNNER_TEMP/plugin-ci"
+          git -C "$RUNNER_TEMP/plugin-ci" fetch -q --depth 1 "https://github.com/$CI_REPO" "$CI_SHA"
+          git -C "$RUNNER_TEMP/plugin-ci" checkout -q FETCH_HEAD
+      - name: Render badges
+        env:
+          SPEC: ${{ inputs.spec }}
+        run: |
+          printf '%s\n' "$SPEC" > "$RUNNER_TEMP/badges.txt"
+          bash "$RUNNER_TEMP/plugin-ci/scripts/badges.sh" "$RUNNER_TEMP/badges.txt" "$RUNNER_TEMP/badges"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin-ci-badges
+          path: ${{ runner.temp }}/badges
+          if-no-files-found: error
+          retention-days: 1
+
+  # Holds the write token and runs only git: no checkout, no plugin-ci scripts, no npm or node.
+  # It publishes the artifact only if every file is a <name>.svg that starts with "<svg".
+  push-badges:
+    needs: render-badges
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: badges-${{ github.workflow }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plugin-ci-badges
+          path: ${{ runner.temp }}/badges
+      - name: Check the badge files
+        run: |
+          cd "$RUNNER_TEMP/badges"
+          shopt -s nullglob dotglob
+          files=(*)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::no badge files in the artifact"
+            exit 1
+          fi
+          for f in "${files[@]}"; do
+            if ! [[ "$f" =~ ^[a-z0-9-]+\.svg$ ]] || [ -L "$f" ] || [ ! -f "$f" ]; then
+              echo "::error::unexpected entry in the badges artifact: $f"
+              exit 1
+            fi
+            if [ "$(head -c 4 -- "$f")" != "<svg" ]; then
+              echo "::error::not an SVG file: $f"
+              exit 1
+            fi
+          done
+      # The branch always holds one commit. With keep-others, the badges already there are
+      # carried over first, and the push only succeeds if the branch has not moved since they
+      # were read (another workflow may publish at the same time); it is tried three times.
+      - name: Push to the badges branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          KEEP_OTHERS: ${{ inputs.keep-others }}
+        run: |
+          url="https://x-access-token:$GH_TOKEN@github.com/$REPO.git"
+          shopt -s nullglob dotglob
+          for attempt in 1 2 3; do
+            pub="$RUNNER_TEMP/publish-$attempt"
+            git init -q -b badges "$pub"
+            cd "$pub"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            push_mode=(--force)
+            if [ "$KEEP_OTHERS" = true ]; then
+              old=""
+              if git fetch -q --depth 1 "$url" refs/heads/badges 2>/dev/null; then
+                old=$(git rev-parse FETCH_HEAD)
+                git checkout -q FETCH_HEAD -- .
+                for f in *; do
+                  if [ "$f" = .git ]; then continue; fi
+                  if ! [[ "$f" =~ ^[a-z0-9-]+\.svg$ ]] || [ -L "$f" ] || [ ! -f "$f" ]; then rm -rf -- "./$f"; fi
+                done
+              fi
+              push_mode=("--force-with-lease=refs/heads/badges:$old")
+            fi
+            cp -- "$RUNNER_TEMP"/badges/*.svg .
+            git add -A
+            git commit -q -m "badges for $SHA"
+            if git push -q "${push_mode[@]}" "$url" HEAD:refs/heads/badges; then
+              exit 0
+            fi
+            echo "push $attempt failed; the branch may have moved"
+            sleep $((attempt * 3))
+          done
+          echo "::error::could not push the badges branch after 3 attempts"
+          exit 1
