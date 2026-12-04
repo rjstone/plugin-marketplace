@@ -50,10 +50,8 @@ export default defineMarketplace({
     {
       name: 'subharness',
       description:
-        'Run Claude Code subagents on opencode models. A Node MCP server starts subagent sessions on any model opencode can reach, so a task can go to a cheaper or different model while Claude stays the orchestrator.',
-      // v0.1 ships for Claude Code only (its other harness outputs are off until install-tested).
+        "Run subagents on any model opencode can reach, from Claude Code, Codex, Gemini CLI, Copilot, Cursor, Grok Build and other coding agents. A Node MCP server mirrors each harness's own subagent tools, so a task can go to a cheaper or different model while your agent stays the orchestrator.",
       source: { type: 'github', repo: 'rjstone/subharness-plugin' },
-      exclude: ['codex'],
     },
     // Plugins are listed at their latest semver release tag (vX.Y.Z or X.Y.Z), resolved
     // automatically into plugins.lock.json by scripts/update.ts. Do not pin by hand.
