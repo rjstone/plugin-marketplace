@@ -23,6 +23,12 @@
       "tag": "v0.2.2",
       "commit": "3289e60669dee1512454caab56a6f1769a677d24",
       "override": false
+    },
+    "subharness": {
+      "url": "https://github.com/rjstone/subharness-plugin.git",
+      "tag": "v0.1.0",
+      "commit": "da0308007f48b3e60ba99dc2ae80e8fa871d776b",
+      "override": false
     }
   }
 }
