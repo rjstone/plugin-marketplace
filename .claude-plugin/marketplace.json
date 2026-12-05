@@ -52,8 +52,8 @@
       "source": {
         "source": "github",
         "repo": "rjstone/subharness-plugin",
-        "ref": "v0.2.3",
-        "sha": "e593db8eb6e8516797fbbcaee9c2bc31d7ba4a2f"
+        "ref": "v0.2.4",
+        "sha": "dea12fa94f8c8213c8fe654ff7058ad1143e8291"
       },
       "description": "Run subagents on any model opencode can reach, from Claude Code, Codex, Gemini CLI, Copilot, Cursor, Grok Build and other coding agents. A Node MCP server mirrors each harness's own subagent tools, so a task can go to a cheaper or different model while your agent stays the orchestrator."
     }

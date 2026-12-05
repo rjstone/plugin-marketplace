@@ -48,7 +48,7 @@
       "source": {
         "source": "url",
         "url": "https://github.com/rjstone/subharness-plugin.git",
-        "sha": "e593db8eb6e8516797fbbcaee9c2bc31d7ba4a2f"
+        "sha": "dea12fa94f8c8213c8fe654ff7058ad1143e8291"
       },
       "policy": {
         "installation": "AVAILABLE",
