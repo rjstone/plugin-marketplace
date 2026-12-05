@@ -26,8 +26,8 @@
     },
     "subharness": {
       "url": "https://github.com/rjstone/subharness-plugin.git",
-      "tag": "v0.2.1",
-      "commit": "f6424a696929472d1dd620858a553f793c87c13b",
+      "tag": "v0.2.2",
+      "commit": "996a9c544e6dbebbd477a530e8ffbef30c9e01b2",
       "override": false
     }
   }
