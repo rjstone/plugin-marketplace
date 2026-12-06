@@ -31,10 +31,6 @@ on:
         description: Publish with the NPM_TOKEN environment secret (a package's first publish) instead of trusted publishing.
         type: boolean
         default: false
-    secrets:
-      NPM_TOKEN:
-        description: npm token, only with use-token (a package's first publish); read in the publish job.
-        required: false
 
 permissions: {}
 

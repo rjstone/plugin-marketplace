@@ -256,7 +256,8 @@ in the default branch's history, and the tag must equal the package's `version`.
 and `npm pack --dry-run`; `publish` (environment `npm`, `id-token: write`) installs the pinned npm,
 adds `LICENSE` and a `README.md` whose relative links point at the tag, and runs
 `npm stage publish`. The `publish` job installs no dependencies. The caller's job must grant
-`contents: read` and `id-token: write`.
+`contents: read` and `id-token: write`. Callers pass no secrets: `NPM_TOKEN` is read only from the
+`npm` environment, in the `publish` job.
 
 One-time setup, in the plugin repo:
 
