@@ -18,7 +18,7 @@
 # caller's job grants "contents: write" and "actions: write", and limits push runs to tags and
 # release commits with an "if:" (see README.md).
 #
-# Third-party code (the repo's release script, npm tools) runs only in "plan", under a read-only
+# Third-party code (the repo's release script and scripts/ci.sh, npm tools) runs only in "plan", under a read-only
 # token; "push" holds the write token and runs only git. The scripts are fetched into
 # $RUNNER_TEMP from this workflow's own repository and commit (job.workflow_repository,
 # job.workflow_sha). Actions are pinned to commit SHAs (the version is in the comment).
@@ -177,7 +177,10 @@ jobs:
           git push -q "$url" "HEAD:refs/tags/$TAG"
           echo "tagged $(git rev-parse HEAD) as $TAG"
 
-  # start-check, for the status and badges: a manual run's release commit is pushed with GITHUB_TOKEN, which starts no workflow, so the caller's check.yml would never run on it and main's newest commit would show no status and stale badges. A workflow_dispatch is the exception. Not a gate: the gate is "Release gate" in plan.
+  # start-check, for the status and badges: a manual run's release commit is pushed with
+  # GITHUB_TOKEN, which starts no workflow, so the caller's check.yml would never run on it and
+  # main's newest commit would show no status and stale badges. A workflow_dispatch is the
+  # exception. Not a gate: the gate is "Release gate" in plan.
   start-check:
     needs: [plan, push]
     if: ${{ needs.plan.outputs.mode == 'dispatch' }}

@@ -60,7 +60,7 @@ generator (see "Generator" below).
 | `scripts/ci.sh` | this repo's own checks (`npm test`, `build.ts --check`, `npm run typecheck`, `ci/tests/run.sh`); CI and local runs use it |
 | `scripts/ci-refs.ts` | rewrites CI references from `ci` in the config (see "Shared CI") |
 | `ci/` | the shared CI for the maintainer's plugin repos: `scripts/`, `actions/validate/`, `tests/`, `README.md` (callers and inputs) |
-| `.github/workflows/plugin-check.yml`, `plugin-badges.yml`, `plugin-release.yml`, `plugin-notify-marketplace.yml` | the reusable workflows (`workflow_call`) that plugin repos call at `@main`; `plugin-check` calls `plugin-badges`, `plugin-release` calls `plugin-notify-marketplace` |
+| `.github/workflows/plugin-check.yml`, `plugin-badges.yml`, `plugin-release.yml`, `plugin-notify-marketplace.yml`, `plugin-npm-publish.yml`, `plugin-mcp-registry.yml` | the reusable workflows (`workflow_call`) that plugin repos call at `@main`; `plugin-check` calls `plugin-badges`, `plugin-release` calls `plugin-notify-marketplace` |
 | `.github/workflows/check.yml` | this repo's CI: a thin caller of `plugin-check.yml` here (runs `scripts/ci.sh`, then `claude plugin validate`; no directory profile, no badges) |
 | `.github/workflows/ci-self-test.yml` | the shared CI's own tests: actionlint, shellcheck, script tests, the validate action on a fixture, and `plugin-check` against a real plugin repo |
 | `.github/dependabot.yml` | version updates for the pins: actions (one grouped PR), badge-maker (`/ci/scripts/badges`), the Claude Code CLI (`/ci/actions/validate`) |
@@ -91,14 +91,16 @@ Rules:
 - Pins live here and nowhere else: `@anthropic-ai/claude-code` (an exact version) in
   `ci/actions/validate/package.json`, which `validate.sh` reads and runs with npx; `badge-maker`
   (an exact version) in `ci/scripts/badges/package.json`, with every dependency locked in
-  `ci/scripts/badges/package-lock.json`; the Node version in `plugin-check.yml`; actionlint in
+  `ci/scripts/badges/package-lock.json`; the Node version in `plugin-check.yml` (and 24 in
+  `plugin-npm-publish.yml`); the `npm-version` input default in `plugin-npm-publish.yml` and the
+  `publisher-version` (mcp-publisher) input default in `plugin-mcp-registry.yml`; actionlint in
   `ci-self-test.yml`. To change badge-maker, edit `package.json` and regenerate the lockfile with
   `npm install --package-lock-only --ignore-scripts` in `ci/scripts/badges`; never edit the
   lockfile by hand.
 - Dependabot (`.github/dependabot.yml`) opens pull requests for the action pins (one grouped PR),
   badge-maker and the Claude Code CLI version. Read the `ci-self-test` run on such a PR before
-  merging: a merge reaches every plugin repo at once. actionlint (a tarball and its sha256) and
-  the Node version are updated by hand.
+  merging: a merge reaches every plugin repo at once. actionlint (a tarball and its sha256), the
+  Node versions, the npm version and the mcp-publisher version are updated by hand.
 - npm packages never run in a job that holds a write token: `plugin-badges.yml` renders badges in
   `render-badges` (read-only) and pushes them from `push-badges`, which runs only git (no
   checkout, no shared-CI scripts, no npm, npx or node). `plugin-release.yml` follows the same
@@ -110,8 +112,9 @@ Rules:
   `.github/actionlint.yaml` ignores actionlint's complaint about those two properties until a
   release knows them.
 - The "Fetch shared CI scripts" step is copied into `plugin-check.yml`, `plugin-badges.yml` and
-  `plugin-release.yml` (once each), and into `plugin-npm-publish.yml` and `plugin-mcp-registry.yml` (once per job, twice each) and must stay byte-identical; `ci/tests/test-workflows.sh`
-  checks it. Change all copies together.
+  `plugin-release.yml` (once each), and into `plugin-npm-publish.yml` and `plugin-mcp-registry.yml`
+  (once per job, twice each) and must stay byte-identical; `ci/tests/test-workflows.sh` checks it.
+  Change all copies together.
 - Scripts start with `#!/usr/bin/env bash` and `set -euo pipefail` and pass `shellcheck`.
 - No em dashes in new text; use "-" or rephrase.
 - This repo is public: no secrets, account names or home-directory paths in any file.

@@ -2,7 +2,8 @@
 # server (registry.modelcontextprotocol.io) in step with npm. npm releases are staged and wait for
 # the maintainer's approval, and the registry checks that the npm version is live with a matching
 # mcpName, so this can't run inside npm-publish: the caller runs it on a schedule and polls. `check`
-# (no permissions, no checkout, no install) compares npm's latest with the registry's; a pre-release
+# (no permissions, no checkout of the plugin repo (only the shared CI scripts are fetched), no
+# install) compares npm's latest with the registry's; a pre-release
 # `latest` is skipped with a notice. `publish` runs only when npm has a newer X.Y.Z version with the
 # right mcpName, and checks the tag's package.json first.
 #

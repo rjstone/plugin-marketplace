@@ -2,9 +2,11 @@
 
 Shared GitHub Actions CI for the plugin repos of one maintainer. It lives in the marketplace repo
 (`rjstone/plugin-marketplace`, this repo; replace that with `<owner>/<marketplace-repo>` for a
-fork): the reusable workflows are `.github/workflows/plugin-{check,badges,release,notify-marketplace}.yml`
-and the scripts are under `ci/`. Instead of copying the same
-workflows into every plugin repo, each repo keeps three small caller files that point here:
+fork): the reusable workflows are
+`.github/workflows/plugin-{check,badges,release,notify-marketplace,npm-publish,mcp-registry}.yml`
+and the scripts are under `ci/`. Instead of copying the same workflows into every plugin repo,
+each repo keeps a few small caller files that point here (three for every repo; a repo that
+publishes an npm package and an MCP Registry listing adds `npm-publish.yml` and `mcp-registry.yml`):
 
 - `check.yml`: the repo's own checks, Claude Code plugin validation at a pinned CLI version,
   test counts and README badges.
@@ -16,7 +18,9 @@ workflows into every plugin repo, each repo keeps three small caller files that 
 There are no releases here: callers use `@main`, so `main` must always work. The action pins
 (`actions/checkout`, `actions/setup-node`, `actions/upload-artifact`,
 `actions/download-artifact`, `actions/create-github-app-token`, `orhun/git-cliff-action`,
-`softprops/action-gh-release`), the Claude Code CLI version, `badge-maker` (an exact version in
+`softprops/action-gh-release`, `sigstore/cosign-installer`), the Claude Code CLI version, the
+npm version (11.21.3) and the `mcp-publisher` version (v1.8.21) the publish workflows install,
+the Node version (22 in `check` and `release`, 24 in `npm-publish`), `badge-maker` (an exact version in
 `scripts/badges/package.json`, with every dependency locked by integrity hash in
 `scripts/badges/package-lock.json`) and the Node version live in this repo and nowhere else. The
 scripts have no plugin-specific logic.
@@ -241,7 +245,8 @@ One caller covers three ways to release `vX.Y.Z`:
 | A `vX.Y.Z` tag pushed by hand | checks that it matches the manifest, publishes |
 
 "Publishes" is a GitHub Release with git-cliff's notes for the tag, then a start of the
-marketplace's update workflow when `client-id` is set.
+marketplace's update workflow when `client-id` is set, then a dispatch of the caller's
+`npm-publish.yml` on the tag when `npm-publish` is true.
 
 - **Release gate**: in `plan`, after the release commit is prepared (and on tag and commit
   releases too), the repo's `scripts/ci.sh` must pass, with `CI_BASE_SHA` and `CI_BADGES` unset.
@@ -271,7 +276,7 @@ marketplace's update workflow when `client-id` is set.
 
 | Input | Type | Default | Meaning |
 |---|---|---|---|
-| `package-dir` | string (required) | none | Folder that holds the package's `package.json`. |
+| `package-dir` | string (required) | none | Folder that holds the package's `package.json`; a subfolder, not `.`. |
 | `check-script` | string | empty | npm script to run after `npm ci`, before the dry-run pack (empty = none). |
 | `npm-version` | string | `11.21.3` | npm installed for the publish (staged publishing needs 11.15 or later). |
 | `use-token` | boolean | `false` | Publish with the `NPM_TOKEN` environment secret instead of trusted publishing. |
@@ -283,8 +288,9 @@ in the default branch's history, and the tag must equal the package's `version`.
 and `npm pack --dry-run`; `publish` (environment `npm`, `id-token: write`) installs the pinned npm,
 adds `LICENSE` and a `README.md` whose relative links point at the tag, and runs
 `npm stage publish`. The `publish` job installs no dependencies. The caller's job must grant
-`contents: read` and `id-token: write`. Callers pass no secrets: `NPM_TOKEN` is read only from the
-`npm` environment, in the `publish` job.
+`contents: read` and `id-token: write`. Callers pass no `secrets:` and never `secrets: inherit`
+(with `inherit`, a repo- or org-level `NPM_TOKEN` could reach the `publish` job if the `npm`
+environment has none): `NPM_TOKEN` is read only from the `npm` environment, in the `publish` job.
 
 One-time setup, in the plugin repo:
 
@@ -309,7 +315,7 @@ One-time setup, in the plugin repo:
 Keeps the registry's listing in step with npm. npm releases are staged and wait for approval, and
 the registry accepts a version only once npm serves it with a matching `mcpName`, so this can't run
 inside `npm-publish.yml`: the caller runs it on a schedule. Two jobs: `check` (no permissions, no
-checkout) compares npm's latest with the registry's and skips a pre-release `latest` or a missing
+checkout of the plugin repo (only the shared CI scripts are fetched), no install) compares npm's latest with the registry's and skips a pre-release `latest` or a missing
 `mcpName` with a notice; `publish` runs only for a newer `X.Y.Z`. It checks out the tag `vX.Y.Z`,
 verifies the downloaded `mcp-publisher` with cosign, checks that the tag's `package.json` has that
 version and `mcp-name` as its `mcpName` (and `server-json` that name), sets the versions in
@@ -330,13 +336,19 @@ Secret `private-key` (required): a private key (`.pem`) generated for the App. T
 
 ## The `scripts/ci.sh` contract
 
-`check.yml` runs `bash scripts/ci.sh` from the repo root if the file exists. The script:
+`check.yml` runs `bash scripts/ci.sh` from the repo root if the file exists (`release.yml` does
+too, see below). The script:
 
 - holds every check that is the repo's own: tests, generated-file freshness, type check, icon
   copies, skill version bumps, pins;
 - does not run `claude plugin validate`: the shared workflow does, at its pinned version;
 - needs no secrets and gets none (a read-only token);
 - works with `CI_BASE_SHA` and `CI_BADGES` unset, so it also runs by hand.
+
+`release.yml` runs it too, as a release gate in `plan`, on the release tree (after `release.sh` on
+a manual run, with the changes staged, not committed). There it gets full history, Node 22, a
+read-only token and no secrets, with `CI_BASE_SHA` and `CI_BADGES` unset, and it must fit, together
+with `release.sh`, in `plan`'s 15 minutes.
 
 Environment it gets:
 

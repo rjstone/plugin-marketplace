@@ -16,7 +16,7 @@ on:
   workflow_call:
     inputs:
       package-dir:
-        description: Folder that holds the package (its package.json).
+        description: Folder that holds the package (its package.json); a subfolder, not ".".
         type: string
         required: true
       check-script:
