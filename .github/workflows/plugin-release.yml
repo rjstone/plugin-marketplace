@@ -9,8 +9,10 @@
 # 3. A release tag is pushed by hand: the workflow checks that it matches the manifest and
 #    publishes.
 #
-# Publishing is a GitHub Release with git-cliff's notes for that tag, then (when "client-id" is
-# given) a start of the marketplace's update workflow.
+# Before anything is pushed, "plan" runs the repo's scripts/ci.sh on the release tree (the release
+# gate). Publishing is a GitHub Release with git-cliff's notes for that tag, then (when "client-id"
+# is given) a start of the marketplace's update workflow, then (when "npm-publish" is true) a start
+# of the caller's npm-publish.yml on the tag.
 #
 # Called with workflow_call (uses: rjstone/plugin-marketplace/.github/workflows/plugin-release.yml@main). The
 # caller's job grants "contents: write" and "actions: write", and limits push runs to tags and
@@ -44,6 +46,10 @@ on:
         description: Client ID of the GitHub App installed on the marketplace repo (empty = do not notify).
         type: string
         default: ''
+      npm-publish:
+        description: Start the caller's npm-publish.yml on the release tag after publishing.
+        type: boolean
+        default: false
       marketplace-owner:
         description: Owner of the marketplace repo
         type: string
@@ -106,6 +112,9 @@ jobs:
           VERSION: ${{ steps.plan.outputs.version }}
           MANIFEST: ${{ inputs.plugin-path }}/.claude-plugin/plugin.json
         run: bash "$RUNNER_TEMP/shared-ci/ci/scripts/release-prepare.sh" "$VERSION" "$MANIFEST" "$RUNNER_TEMP/release/release.patch"
+      - name: Release gate (scripts/ci.sh)
+        if: ${{ steps.plan.outputs.mode != 'none' }}
+        run: bash "$RUNNER_TEMP/shared-ci/ci/scripts/release-gate.sh"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ steps.plan.outputs.mode == 'dispatch' }}
         with:
@@ -168,8 +177,7 @@ jobs:
           git push -q "$url" "HEAD:refs/tags/$TAG"
           echo "tagged $(git rev-parse HEAD) as $TAG"
 
-  # The release commit of a manual run was pushed with GITHUB_TOKEN, which starts no workflows,
-  # so the caller's check.yml (and its badges) would never run on it. A workflow_dispatch is the exception.
+  # start-check, for the status and badges: a manual run's release commit is pushed with GITHUB_TOKEN, which starts no workflow, so the caller's check.yml would never run on it and main's newest commit would show no status and stale badges. A workflow_dispatch is the exception. Not a gate: the gate is "Release gate" in plan.
   start-check:
     needs: [plan, push]
     if: ${{ needs.plan.outputs.mode == 'dispatch' }}
@@ -213,6 +221,24 @@ jobs:
         with:
           tag_name: ${{ needs.plan.outputs.tag }}
           body_path: RELEASE_NOTES.md
+
+  start-npm-publish:
+    needs: [plan, publish]
+    if: ${{ always() && needs.publish.result == 'success' && inputs.npm-publish }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start npm-publish.yml on the release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          if ! gh api -X POST "repos/$REPO/actions/workflows/npm-publish.yml/dispatches" -f "ref=refs/tags/$TAG"; then
+            echo "::warning::could not start npm-publish.yml (does it have a workflow_dispatch trigger?); the release is not affected: run npm-publish.yml on the tag by hand"
+          fi
 
   notify:
     needs: [plan, publish]

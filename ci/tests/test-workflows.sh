@@ -64,4 +64,16 @@ check "the old repo name is gone" "" "$old"
 check "no run: uses the old scripts path" 0 \
   "$(cat "$wf"/plugin-*.yml | grep -cE 'plugin-ci/(scripts|actions)/' || true)"
 
+# The release gate runs in plan, after the release commit is prepared; the npm dispatch has only actions: write.
+rel="$wf/plugin-release.yml"
+check "plan runs release-gate.sh after Prepare the release commit" 1 \
+  "$(awk '/Prepare the release commit/ {p=1} p && /release-gate\.sh/ {print 1; exit}' "$rel" | grep -c 1 || true)"
+job_block() { awk -v j="$2" '$0 ~ "^  " j ":" {on=1; next} on && /^  [A-Za-z_-]+:/ {exit} on' "$1"; }
+sn="$(job_block "$rel" start-npm-publish)"
+check "start-npm-publish needs publish" 1 "$(printf '%s\n' "$sn" | grep -cE 'needs: \[plan, publish\]' || true)"
+check "start-npm-publish has only actions: write" "actions: write" \
+  "$(printf '%s\n' "$sn" | awk '/^    permissions:/ {p=1; next} p && /^      [a-z-]+:/ {print $1" "$2; next} p {exit}')"
+check 'start-check comment starts with "start-check, for the status and badges:"' 1 \
+  "$(grep -c '^  # start-check, for the status and badges:' "$rel" || true)"
+
 finish

@@ -227,6 +227,7 @@ So third-party npm code never runs in the job that holds the write token.
 | `bump` | string | empty | Manual run: `patch`, `minor` or `major` (empty = `patch`). |
 | `version` | string | empty | Manual run: the exact version (`X.Y.Z`); wins over `bump`. |
 | `client-id` | string | empty | Client ID of the GitHub App on the marketplace repo; empty = don't notify. |
+| `npm-publish` | boolean | `false` | After publishing, start the caller's `npm-publish.yml` on the release tag (needs `actions: write` and a `workflow_dispatch` trigger there). A failed start is a warning; run it by hand on the tag. |
 | `marketplace-owner`, `marketplace-repo` | string | `rjstone`, `plugin-marketplace` | The marketplace repo. |
 
 Secret `private-key` (needed with `client-id`): a private key (`.pem`) generated for the App.
@@ -242,6 +243,10 @@ One caller covers three ways to release `vX.Y.Z`:
 "Publishes" is a GitHub Release with git-cliff's notes for the tag, then a start of the
 marketplace's update workflow when `client-id` is set.
 
+- **Release gate**: in `plan`, after the release commit is prepared (and on tag and commit
+  releases too), the repo's `scripts/ci.sh` must pass, with `CI_BASE_SHA` and `CI_BADGES` unset.
+  It runs under the read-only token, with no secrets, on Node 22, within the job's 15 minutes. A
+  repo without `scripts/ci.sh` gets a notice and no gate.
 - **Release commit checks**: the version in the message equals `version` in the manifest, it is
   above the newest release tag, and `CHANGELOG.md` has a `## [X.Y.Z]` section. A commit that is
   already tagged does nothing; a tag of that name on another commit fails the run.

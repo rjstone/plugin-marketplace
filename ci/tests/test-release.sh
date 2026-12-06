@@ -8,6 +8,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 PLAN="$PWD/scripts/release-plan.sh"
 PREPARE="$PWD/scripts/release-prepare.sh"
+GATE="$PWD/scripts/release-gate.sh"
 
 # new_repo NAME VERSION [TAG...]: a repo on "main" whose manifest and changelog say VERSION, with
 # TAGs on its first commit. Prints the path.
@@ -177,5 +178,28 @@ git -C "$r" commit -q -am "fails"
 check "prepare: the script fails" "exit 1" "$(prepare "$r" 1.2.4)"
 
 check "prepare: not a version" "exit 2" "$(prepare "$r" 1.2)"
+
+# --- the release gate ---------------------------------------------------------------------------
+# gate DIR: run release-gate.sh in DIR with CI_BASE_SHA and CI_BADGES set; prints "exit N".
+gate() {
+  local status=0
+  (cd "$1" && CI_BASE_SHA=abc CI_BADGES=1 bash "$GATE" >"$TMP/gate.out" 2>&1) || status=$?
+  echo "exit $status"
+}
+
+r=$(new_repo gate-ok 1.2.3 v1.2.3)
+# shellcheck disable=SC2016  # deliberate: the fixture script must expand these itself
+printf 'echo "base=${CI_BASE_SHA-unset} badges=${CI_BADGES-unset}" > gate-seen.txt\n' > "$r/scripts/ci.sh"
+check "gate: runs scripts/ci.sh and passes" "exit 0" "$(gate "$r")"
+check "gate: ci.sh ran" 1 "$([ -f "$r/gate-seen.txt" ] && echo 1 || echo 0)"
+check "gate: ci.sh sees CI_BASE_SHA and CI_BADGES unset" "base=unset badges=unset" "$(cat "$r/gate-seen.txt")"
+
+r=$(new_repo gate-fail 1.2.3 v1.2.3)
+printf 'exit 5\n' > "$r/scripts/ci.sh"
+check "gate: fails when ci.sh fails" "exit 5" "$(gate "$r")"
+
+r=$(new_repo gate-none 1.2.3 v1.2.3)
+check "gate: passes without scripts/ci.sh" "exit 0" "$(gate "$r")"
+check "gate: prints a notice without scripts/ci.sh" 1 "$(grep -c '^::notice::no scripts/ci.sh' "$TMP/gate.out")"
 
 finish
