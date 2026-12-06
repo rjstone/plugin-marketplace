@@ -294,13 +294,16 @@ environment has none): `NPM_TOKEN` is read only from the `npm` environment, in t
 
 One-time setup, in the plugin repo:
 
-1. Settings > Environments > `npm`: a required wait of 2 minutes, deployment tags limited to
-   `v*.*.*`. The `NPM_TOKEN` secret, when used, lives here and nowhere else.
+1. Settings > Environments > `npm`: a wait timer of at least 2 minutes, deployment tags limited
+   to `v*.*.*`. The wait is a pause, not a gate: the repo owner can skip it in the Actions UI.
+   The `NPM_TOKEN` secret, when used, lives here and nowhere else.
 2. A package's first publish has no trusted publisher yet: set the repo variable `USE_TOKEN` to
    `1` and the `npm` environment secret `NPM_TOKEN`, then release.
 3. On npmjs.com, add the trusted publisher for the package: this repo, workflow `npm-publish.yml`,
    environment `npm`.
-4. Remove the `NPM_TOKEN` secret and `USE_TOKEN` (or set it to `0`): later releases publish by OIDC.
+4. Set `USE_TOKEN` to `0` (or delete it): later releases publish by OIDC, and only `USE_TOKEN` =
+   `1` uses the token. `NPM_TOKEN` may stay in the `npm` environment so you can switch back by
+   setting `USE_TOKEN` to `1`; delete it if you don't need that.
 
 ### mcp-registry.yml
 
