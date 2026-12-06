@@ -1,0 +1,144 @@
+# Reusable npm publish for a plugin repo's package, staged: the release waits for the maintainer's
+# 2FA approval on npmjs.com. Runs only on a vX.Y.Z tag whose version equals the package's, on a
+# "chore(release): vX.Y.Z" commit that is on the default branch. The verify job installs and packs
+# with no credentials; the publish job holds the environment, the token and id-token and runs no
+# install.
+#
+# Called with workflow_call (uses: rjstone/plugin-marketplace/.github/workflows/plugin-npm-publish.yml@main).
+# The caller's job grants "contents: read" and "id-token: write" (see README.md). One-time setup is
+# in README.md: the "npm" environment, the tag rule, and the trusted publisher.
+#
+# The scripts are fetched into $RUNNER_TEMP from this workflow's own repository and commit
+# (job.workflow_repository, job.workflow_sha). Actions are pinned to commit SHAs (the version is in
+# the comment).
+name: npm-publish
+on:
+  workflow_call:
+    inputs:
+      package-dir:
+        description: Folder that holds the package (its package.json); a subfolder, not ".".
+        type: string
+        required: true
+      check-script:
+        description: "npm script to run after install, before the dry-run pack (empty = none)."
+        type: string
+        default: ''
+      npm-version:
+        description: npm version installed for the publish (staged publishing needs 11.15 or later).
+        type: string
+        default: 11.21.3
+      use-token:
+        description: Publish with the NPM_TOKEN environment secret (a package's first publish) instead of trusted publishing.
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: npm-publish-${{ github.ref }}-${{ inputs.package-dir }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0   # the default branch's history, for the release-commit check
+      - name: Fetch shared CI scripts
+        env:
+          CI_REPO: ${{ job.workflow_repository || 'rjstone/plugin-marketplace' }}
+          CI_SHA: ${{ job.workflow_sha || 'main' }}
+        run: |
+          echo "shared CI scripts: $CI_REPO at $CI_SHA"
+          git init -q "$RUNNER_TEMP/shared-ci"
+          git -C "$RUNNER_TEMP/shared-ci" fetch -q --depth 1 "https://github.com/$CI_REPO" "$CI_SHA"
+          git -C "$RUNNER_TEMP/shared-ci" checkout -q FETCH_HEAD
+      - name: Check the tag
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          PACKAGE_DIR: ${{ inputs.package-dir }}
+        run: |
+          # A stray vX.Y.Z tag on any other commit must not publish (see npm-verify.sh).
+          bash "$RUNNER_TEMP/shared-ci/ci/scripts/npm-verify.sh" "$PACKAGE_DIR"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Install, check, pack (dry run)
+        working-directory: ${{ inputs.package-dir }}
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          CHECK_SCRIPT: ${{ inputs.check-script }}
+          PACKAGE_DIR: ${{ inputs.package-dir }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          if [ -n "$CHECK_SCRIPT" ]; then
+            npm run "$CHECK_SCRIPT"
+          fi
+          root="$GITHUB_WORKSPACE"
+          cp "$root/LICENSE" LICENSE
+          node "$RUNNER_TEMP/shared-ci/ci/scripts/npm-readme.mjs" "$REPO_URL" "$root" "$PACKAGE_DIR" "$REF_NAME"
+          npm pack --dry-run
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm   # 2-minute wait; deployment tags v*.*.*; holds NPM_TOKEN
+    permissions:
+      contents: read
+      id-token: write   # trusted publishing (OIDC), used once use-token is false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch shared CI scripts
+        env:
+          CI_REPO: ${{ job.workflow_repository || 'rjstone/plugin-marketplace' }}
+          CI_SHA: ${{ job.workflow_sha || 'main' }}
+        run: |
+          echo "shared CI scripts: $CI_REPO at $CI_SHA"
+          git init -q "$RUNNER_TEMP/shared-ci"
+          git -C "$RUNNER_TEMP/shared-ci" fetch -q --depth 1 "https://github.com/$CI_REPO" "$CI_SHA"
+          git -C "$RUNNER_TEMP/shared-ci" checkout -q FETCH_HEAD
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Install a pinned npm (staged publishing needs 11.15 or later)
+        env:
+          NPM_VERSION: ${{ inputs.npm-version }}
+        run: |
+          npm install -g "npm@$NPM_VERSION"
+          npm --version
+      - name: Add the license and the README (relative links pinned to the tag)
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          PACKAGE_DIR: ${{ inputs.package-dir }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          cp LICENSE "$PACKAGE_DIR/LICENSE"
+          node "$RUNNER_TEMP/shared-ci/ci/scripts/npm-readme.mjs" "$REPO_URL" "$GITHUB_WORKSPACE" "$PACKAGE_DIR" "$REF_NAME"
+      - name: Stage the publish (trusted publishing, no token)
+        if: ${{ !inputs.use-token }}
+        working-directory: ${{ inputs.package-dir }}
+        env:
+          NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
+        run: npm stage publish --access public --ignore-scripts
+      - name: Stage the publish (token, for the first publish)
+        if: ${{ inputs.use-token }}
+        working-directory: ${{ inputs.package-dir }}
+        env:
+          NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          # shellcheck disable=SC2016  # the single quotes are deliberate: npm expands ${NODE_AUTH_TOKEN}
+          # setup-node's registry-url would set a placeholder NODE_AUTH_TOKEN in every step; instead
+          # only this step gets a user config that reads the token from its environment.
+          printf '%s\n' '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > "$RUNNER_TEMP/npmrc"
+          NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/npmrc" npm stage publish --access public --ignore-scripts
