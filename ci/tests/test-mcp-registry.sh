@@ -11,8 +11,9 @@ CHECK="$PWD/scripts/mcp-registry-check.sh"
 PREPARE="$PWD/scripts/mcp-registry-prepare.sh"
 NAME=io.github.example/demo
 
-# A fake curl: the npm URL answers with $FIX/npm.json; the registry URL writes $FIX/registry.json to
-# the -o file and prints $FIX/registry.status (the -w '%{http_code}' output).
+# A fake curl: each URL is appended to $FIX/urls. The npm URL writes $FIX/npm.json to the -o file and
+# prints $FIX/npm.status; the registry URL does the same with registry.json and registry.status (the
+# -w '%{http_code}' output).
 mkdir -p "$TMP/bin" "$TMP/fix" "$TMP/run"
 cat > "$TMP/bin/curl" <<'FAKE'
 #!/usr/bin/env bash
@@ -25,8 +26,11 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+echo "$url" >> "$FIX/urls"
 case "$url" in
-  https://registry.npmjs.org/*) cat "$FIX/npm.json" ;;
+  https://registry.npmjs.org/*)
+    cp "$FIX/npm.json" "$out"
+    cat "$FIX/npm.status" ;;
   https://registry.modelcontextprotocol.io/*)
     [ -f "$FIX/registry.json" ] && cp "$FIX/registry.json" "$out" || : > "$out"
     cat "$FIX/registry.status" ;;
@@ -35,10 +39,12 @@ esac
 FAKE
 chmod +x "$TMP/bin/curl"
 
-# check NPM_JSON REGISTRY_STATUS REGISTRY_JSON: run mcp-registry-check.sh. Prints "<exit> | <stdout> |
-# <GITHUB_OUTPUT with newlines as ;>".
+# check NPM_JSON REGISTRY_STATUS REGISTRY_JSON [NPM_STATUS]: run mcp-registry-check.sh. Prints
+# "<exit> | <stdout> | <GITHUB_OUTPUT with newlines as ;>".
 check_run() {
   printf '%s' "$1" > "$TMP/fix/npm.json"
+  printf '%s' "${4:-200}" > "$TMP/fix/npm.status"
+  rm -f "$TMP/fix/urls"
   printf '%s' "$2" > "$TMP/fix/registry.status"
   if [ -n "${3:-}" ]; then printf '%s' "$3" > "$TMP/fix/registry.json"; else rm -f "$TMP/fix/registry.json"; fi
   : > "$TMP/gh_output"
@@ -78,6 +84,17 @@ check "registry 0.3.0-rc1 vs npm 0.3.0 publishes" \
 check "registry HTTP 500 fails" \
   "1 | ::error::registry answered HTTP 500 | publish=false;" \
   "$(check_run "$(npm 0.3.0)" 500)"
+
+check "npm 404: notice, no publish" \
+  "0 | ::notice::demo-mcp is not on npm yet; nothing to list | publish=false;" \
+  "$(check_run '{"error":"Not found"}' 200 '' 404)"
+check "npm 500 fails" \
+  "1 | ::error::npm answered HTTP 500 | publish=false;" \
+  "$(check_run '' 200 '' 500)"
+check_run "$(npm 0.3.0)" 200 "$(reg 0.3.0)" > /dev/null
+check "requests the npm and registry URLs" \
+  "https://registry.npmjs.org/demo-mcp/latest https://registry.modelcontextprotocol.io/v0.1/servers/io.github.example%2Fdemo/versions/latest" \
+  "$(tr '\n' ' ' < "$TMP/fix/urls" | sed 's/ $//')"
 
 # prepare_run PKG_JSON SERVER_JSON [EXPECTED]: run mcp-registry-prepare.sh in a fresh dir with
 # PACKAGE_DIR=pkg and SERVER_JSON=srv/server.json. Prints "<exit> | <last output line>".

@@ -11,7 +11,18 @@ echo "publish=false" >> "$GITHUB_OUTPUT"
 # start a workflow command (a newline followed by ::...::) or reach the outputs.
 release_re='^[0-9]+\.[0-9]+\.[0-9]+$'
 prerelease_re='^[0-9]+\.[0-9]+\.[0-9]+-[0-9A-Za-z.-]+$'
-npm_json=$(curl -fsS --max-time 20 "https://registry.npmjs.org/$NPM_PACKAGE/latest")
+npm_file="$RUNNER_TEMP/npm.json"
+npm_status=$(curl -sS --max-time 20 -o "$npm_file" -w '%{http_code}' \
+  "https://registry.npmjs.org/$NPM_PACKAGE/latest")
+case "$npm_status" in
+  200) ;;
+  404)
+    # The input name is the caller's own, so it is safe to print.
+    echo "::notice::$NPM_PACKAGE is not on npm yet; nothing to list"
+    exit 0 ;;
+  *) echo "::error::npm answered HTTP $npm_status"; exit 1 ;;
+esac
+npm_json=$(<"$npm_file")
 npm_version=$(jq -r '.version // empty' <<<"$npm_json")
 npm_mcp_name=$(jq -r '.mcpName // empty' <<<"$npm_json")
 if [[ "$npm_version" =~ $prerelease_re ]]; then
