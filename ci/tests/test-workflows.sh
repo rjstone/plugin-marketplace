@@ -17,13 +17,13 @@ step_bodies() {
 
 mkdir -p "$TMP/steps"
 count=0
-for f in "$ROOT"/.github/workflows/plugin-check.yml "$ROOT"/.github/workflows/plugin-badges.yml "$ROOT"/.github/workflows/plugin-release.yml; do
+for f in "$ROOT"/.github/workflows/plugin-check.yml "$ROOT"/.github/workflows/plugin-badges.yml "$ROOT"/.github/workflows/plugin-release.yml "$ROOT"/.github/workflows/plugin-npm-publish.yml; do
   step_bodies "$f" "$TMP/steps/$(basename "$f")"
 done
 for s in "$TMP"/steps/*.*.[0-9]*; do
   [ -f "$s" ] && count=$((count + 1))
 done
-check "three Fetch shared CI scripts steps" 3 "$count"
+check "five Fetch shared CI scripts steps" 5 "$count"
 
 first=""
 for s in "$TMP"/steps/*.*.[0-9]*; do

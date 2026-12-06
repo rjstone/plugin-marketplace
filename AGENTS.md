@@ -110,7 +110,7 @@ Rules:
   `.github/actionlint.yaml` ignores actionlint's complaint about those two properties until a
   release knows them.
 - The "Fetch shared CI scripts" step is copied into `plugin-check.yml`, `plugin-badges.yml` and
-  `plugin-release.yml` (once each) and must stay byte-identical; `ci/tests/test-workflows.sh`
+  `plugin-release.yml` (once each), and into `plugin-npm-publish.yml` (once per job, twice) and must stay byte-identical; `ci/tests/test-workflows.sh`
   checks it. Change all copies together.
 - Scripts start with `#!/usr/bin/env bash` and `set -euo pipefail` and pass `shellcheck`.
 - No em dashes in new text; use "-" or rephrase.

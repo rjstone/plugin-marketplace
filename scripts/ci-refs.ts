@@ -13,6 +13,7 @@ export const CI_REF_FILES: string[] = [
   '.github/workflows/plugin-check.yml',
   '.github/workflows/plugin-notify-marketplace.yml',
   '.github/workflows/plugin-release.yml',
+  '.github/workflows/plugin-npm-publish.yml',
   '.github/workflows/check.yml',
   '.github/workflows/update.yml',
   'docs/plugin-repo-release-workflow.yml',

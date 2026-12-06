@@ -80,6 +80,25 @@ jobs:
       private-key: ${{ secrets.MARKETPLACE_APP_PRIVATE_KEY }}
 ```
 
+`npm-publish.yml` (a plugin that ships an npm package; `release.yml` starts it for each release
+tag, or run it by hand on a tag):
+
+```yaml
+name: npm-publish
+on: workflow_dispatch
+permissions: {}
+jobs:
+  publish:
+    permissions:
+      contents: read
+      id-token: write   # trusted publishing (OIDC)
+    uses: rjstone/plugin-marketplace/.github/workflows/plugin-npm-publish.yml@main
+    with:
+      package-dir: mcp
+      check-script: check   # optional: an npm script to run before the dry-run pack
+      use-token: ${{ vars.USE_TOKEN == '1' }}   # true only for a package's first publish
+```
+
 `notify-marketplace.yml` (optional: reports a tag to the marketplace again, by hand):
 
 ```yaml
@@ -220,6 +239,34 @@ marketplace's update workflow when `client-id` is set.
   `check.yml` (which needs a `workflow_dispatch` trigger) after a manual run.
 - The caller's job must grant `contents: write` and `actions: write`. GitHub rejects a call whose
   nested jobs ask for more than the caller grants.
+
+### npm-publish.yml
+
+| Input | Type | Default | Meaning |
+|---|---|---|---|
+| `package-dir` | string (required) | none | Folder that holds the package's `package.json`. |
+| `check-script` | string | empty | npm script to run after `npm ci`, before the dry-run pack (empty = none). |
+| `npm-version` | string | `11.21.3` | npm installed for the publish (staged publishing needs 11.15 or later). |
+| `use-token` | boolean | `false` | Publish with the `NPM_TOKEN` environment secret instead of trusted publishing. |
+
+Publishes `package-dir` to npm as a staged release (it waits for the maintainer's approval with
+2FA on npmjs.com). It runs only on a `vX.Y.Z` tag that sits on a `chore(release): vX.Y.Z` commit
+in the default branch's history, and the tag must equal the package's `version`. Two jobs: `verify`
+(read-only, no credentials) checks the tag, runs `npm ci --ignore-scripts`, the `check-script`
+and `npm pack --dry-run`; `publish` (environment `npm`, `id-token: write`) installs the pinned npm,
+adds `LICENSE` and a `README.md` whose relative links point at the tag, and runs
+`npm stage publish`. The `publish` job installs no dependencies. The caller's job must grant
+`contents: read` and `id-token: write`.
+
+One-time setup, in the plugin repo:
+
+1. Settings > Environments > `npm`: a required wait of 2 minutes, deployment tags limited to
+   `v*.*.*`. The `NPM_TOKEN` secret, when used, lives here and nowhere else.
+2. A package's first publish has no trusted publisher yet: set the repo variable `USE_TOKEN` to
+   `1` and the `npm` environment secret `NPM_TOKEN`, then release.
+3. On npmjs.com, add the trusted publisher for the package: this repo, workflow `npm-publish.yml`,
+   environment `npm`.
+4. Remove the `NPM_TOKEN` secret and `USE_TOKEN` (or set it to `0`): later releases publish by OIDC.
 
 ### notify-marketplace.yml
 
