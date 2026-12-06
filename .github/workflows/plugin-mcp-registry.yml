@@ -1,0 +1,126 @@
+# Reusable MCP Registry listing for a plugin repo's npm package: keeps the registry's entry for the
+# server (registry.modelcontextprotocol.io) in step with npm. npm releases are staged and wait for
+# the maintainer's approval, and the registry checks that the npm version is live with a matching
+# mcpName, so this can't run inside npm-publish: the caller runs it on a schedule and polls. `check`
+# (no permissions, no checkout, no install) compares npm's latest with the registry's; a pre-release
+# `latest` is skipped with a notice. `publish` runs only when npm has a newer X.Y.Z version with the
+# right mcpName, and checks the tag's package.json first.
+#
+# Called with workflow_call (uses: rjstone/plugin-marketplace/.github/workflows/plugin-mcp-registry.yml@main).
+# The caller's job grants "contents: read" and "id-token: write" (the registry's GitHub OIDC login);
+# see README.md. No secrets.
+#
+# The scripts are fetched into $RUNNER_TEMP from this workflow's own repository and commit
+# (job.workflow_repository, job.workflow_sha). Actions are pinned to commit SHAs (the version is in
+# the comment).
+name: mcp-registry
+on:
+  workflow_call:
+    inputs:
+      mcp-name:
+        description: The server's name in the MCP Registry, for example io.github.owner/name.
+        type: string
+        required: true
+      npm-package:
+        description: The npm package that carries the server (its latest version is listed).
+        type: string
+        required: true
+      package-dir:
+        description: Folder that holds the package's package.json (its version and mcpName).
+        type: string
+        required: true
+      server-json:
+        description: Path of the server.json in the repo.
+        type: string
+        default: server.json
+      publisher-version:
+        description: The mcp-publisher release to download and verify.
+        type: string
+        default: v1.8.21
+
+permissions: {}
+
+concurrency:
+  group: mcp-registry-${{ inputs.mcp-name }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    outputs:
+      publish: ${{ steps.compare.outputs.publish }}
+      version: ${{ steps.compare.outputs.version }}
+    steps:
+      - name: Fetch shared CI scripts
+        env:
+          CI_REPO: ${{ job.workflow_repository || 'rjstone/plugin-marketplace' }}
+          CI_SHA: ${{ job.workflow_sha || 'main' }}
+        run: |
+          echo "shared CI scripts: $CI_REPO at $CI_SHA"
+          git init -q "$RUNNER_TEMP/shared-ci"
+          git -C "$RUNNER_TEMP/shared-ci" fetch -q --depth 1 "https://github.com/$CI_REPO" "$CI_SHA"
+          git -C "$RUNNER_TEMP/shared-ci" checkout -q FETCH_HEAD
+      - name: Compare npm's latest with the registry's
+        id: compare
+        shell: bash
+        env:
+          MCP_NAME: ${{ inputs.mcp-name }}
+          NPM_PACKAGE: ${{ inputs.npm-package }}
+        run: bash "$RUNNER_TEMP/shared-ci/ci/scripts/mcp-registry-check.sh"
+  publish:
+    needs: check
+    if: needs.check.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write   # the registry's GitHub OIDC login
+    env:
+      MCP_PUBLISHER_VERSION: ${{ inputs.publisher-version }}
+      SERVER_JSON: ${{ inputs.server-json }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: v${{ needs.check.outputs.version }}
+          persist-credentials: false
+      - name: Fetch shared CI scripts
+        env:
+          CI_REPO: ${{ job.workflow_repository || 'rjstone/plugin-marketplace' }}
+          CI_SHA: ${{ job.workflow_sha || 'main' }}
+        run: |
+          echo "shared CI scripts: $CI_REPO at $CI_SHA"
+          git init -q "$RUNNER_TEMP/shared-ci"
+          git -C "$RUNNER_TEMP/shared-ci" fetch -q --depth 1 "https://github.com/$CI_REPO" "$CI_SHA"
+          git -C "$RUNNER_TEMP/shared-ci" checkout -q FETCH_HEAD
+      - name: Install cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+          arch="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+          archive="mcp-publisher_${os}_${arch}.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+      - name: Set the versions in server.json from the tag's package.json
+        env:
+          EXPECTED_VERSION: ${{ needs.check.outputs.version }}
+          MCP_NAME: ${{ inputs.mcp-name }}
+          PACKAGE_DIR: ${{ inputs.package-dir }}
+        run: |
+          bash "$RUNNER_TEMP/shared-ci/ci/scripts/mcp-registry-prepare.sh"
+          ./mcp-publisher validate "$SERVER_JSON"
+      - name: Log in to the MCP Registry (GitHub OIDC)
+        run: ./mcp-publisher login github-oidc
+      - name: Publish to the MCP Registry
+        run: ./mcp-publisher publish "$SERVER_JSON"

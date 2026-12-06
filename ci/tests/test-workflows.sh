@@ -17,13 +17,13 @@ step_bodies() {
 
 mkdir -p "$TMP/steps"
 count=0
-for f in "$ROOT"/.github/workflows/plugin-check.yml "$ROOT"/.github/workflows/plugin-badges.yml "$ROOT"/.github/workflows/plugin-release.yml "$ROOT"/.github/workflows/plugin-npm-publish.yml; do
+for f in "$ROOT"/.github/workflows/plugin-check.yml "$ROOT"/.github/workflows/plugin-badges.yml "$ROOT"/.github/workflows/plugin-release.yml "$ROOT"/.github/workflows/plugin-npm-publish.yml "$ROOT"/.github/workflows/plugin-mcp-registry.yml; do
   step_bodies "$f" "$TMP/steps/$(basename "$f")"
 done
 for s in "$TMP"/steps/*.*.[0-9]*; do
   [ -f "$s" ] && count=$((count + 1))
 done
-check "five Fetch shared CI scripts steps" 5 "$count"
+check "seven Fetch shared CI scripts steps" 7 "$count"
 
 first=""
 for s in "$TMP"/steps/*.*.[0-9]*; do
@@ -33,6 +33,12 @@ for s in "$TMP"/steps/*.*.[0-9]*; do
 done
 # A step body must hold the fetch itself, not be empty.
 check "step body has the fetch command" 1 "$(grep -c 'fetch -q --depth 1' "$first")"
+
+# The registry workflow hands the server.json input to both validate and publish, not a fixed name.
+mcp="$ROOT/.github/workflows/plugin-mcp-registry.yml"
+# shellcheck disable=SC2016  # the single quotes are deliberate: the pattern holds a literal $SERVER_JSON
+check 'registry publish passes "$SERVER_JSON" to both validate and publish' 2 \
+  "$(grep -cE '\./mcp-publisher (validate|publish) "\$SERVER_JSON"' "$mcp" || true)"
 
 # Every shared-workflow or validate-action reference in the plugin-*.yml files uses one
 # repo and ref, and they equal the fallbacks of the "Fetch shared CI scripts" step.

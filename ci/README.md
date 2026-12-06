@@ -99,6 +99,28 @@ jobs:
       use-token: ${{ vars.USE_TOKEN == '1' }}   # true only for a package's first publish
 ```
 
+`mcp-registry.yml` (a plugin whose npm package carries an MCP server; polls npm and lists each
+new release in the MCP Registry):
+
+```yaml
+name: mcp-registry
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  registry:
+    permissions:
+      contents: read
+      id-token: write   # the registry's GitHub OIDC login
+    uses: rjstone/plugin-marketplace/.github/workflows/plugin-mcp-registry.yml@main
+    with:
+      mcp-name: io.github.owner/name
+      npm-package: name-mcp
+      package-dir: mcp
+```
+
 `notify-marketplace.yml` (optional: reports a tag to the marketplace again, by hand):
 
 ```yaml
@@ -268,6 +290,26 @@ One-time setup, in the plugin repo:
 3. On npmjs.com, add the trusted publisher for the package: this repo, workflow `npm-publish.yml`,
    environment `npm`.
 4. Remove the `NPM_TOKEN` secret and `USE_TOKEN` (or set it to `0`): later releases publish by OIDC.
+
+### mcp-registry.yml
+
+| Input | Type | Default | Meaning |
+|---|---|---|---|
+| `mcp-name` | string (required) | none | The server's name in the MCP Registry, for example `io.github.owner/name`. |
+| `npm-package` | string (required) | none | The npm package whose latest version is listed. |
+| `package-dir` | string (required) | none | Folder that holds the package's `package.json` (its `version` and `mcpName`). |
+| `server-json` | string | `server.json` | Path of the `server.json` in the repo. |
+| `publisher-version` | string | `v1.8.21` | The `mcp-publisher` release to download and verify with cosign. |
+
+Keeps the registry's listing in step with npm. npm releases are staged and wait for approval, and
+the registry accepts a version only once npm serves it with a matching `mcpName`, so this can't run
+inside `npm-publish.yml`: the caller runs it on a schedule. Two jobs: `check` (no permissions, no
+checkout) compares npm's latest with the registry's and skips a pre-release `latest` or a missing
+`mcpName` with a notice; `publish` runs only for a newer `X.Y.Z`. It checks out the tag `vX.Y.Z`,
+verifies the downloaded `mcp-publisher` with cosign, checks that the tag's `package.json` has that
+version and `mcp-name` as its `mcpName` (and `server-json` that name), sets the versions in
+`server-json`, validates, logs in with GitHub OIDC and publishes. The caller's job must grant
+`contents: read` and `id-token: write`. No secrets.
 
 ### notify-marketplace.yml
 
