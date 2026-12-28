@@ -67,7 +67,7 @@ jobs:
         run: |
           # A stray vX.Y.Z tag on any other commit must not publish (see npm-verify.sh).
           bash "$RUNNER_TEMP/shared-ci/ci/scripts/npm-verify.sh" "$PACKAGE_DIR"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - name: Install, check, pack (dry run)
@@ -107,7 +107,7 @@ jobs:
           git init -q "$RUNNER_TEMP/shared-ci"
           git -C "$RUNNER_TEMP/shared-ci" fetch -q --depth 1 "https://github.com/$CI_REPO" "$CI_SHA"
           git -C "$RUNNER_TEMP/shared-ci" checkout -q FETCH_HEAD
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - name: Install a pinned npm (staged publishing needs 11.15 or later)
